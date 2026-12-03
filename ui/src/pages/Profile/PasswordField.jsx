@@ -1,44 +1,52 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Form, InputGroup, Button } from "react-bootstrap";
-import { FaEye } from "react-icons/fa";
+import React, { useState, useRef, useEffect, forwardRef } from "react";
+import { Form } from "react-bootstrap";
+import { LuEye, LuEyeOff } from "react-icons/lu";
+import s from "./Profile.module.scss";
 
-function PasswordField(props) {
-  const [inputType, setInputType] = useState("password");
+const PasswordField = forwardRef(function PasswordField(props, ref) {
+  const [visible, setVisible] = useState(false);
   const [inputCursorPosition, setInputCursorPosition] = useState(0);
   const inputEl = useRef(null);
 
   function showHide(e) {
     e.preventDefault();
     e.stopPropagation();
-    setInputType(inputType === "text" ? "password" : "text");
+    setVisible(!visible);
     inputEl.current.focus();
   }
 
   useEffect(() => {
-    const init = () => {
-      inputEl.current.selectionStart = inputCursorPosition;
-    };
-    init();
-  }, [inputType, inputCursorPosition]);
+    inputEl.current.selectionStart = inputCursorPosition;
+  }, [visible, inputCursorPosition]);
 
   function saveCursorPosition(e) {
     setInputCursorPosition(e.target.selectionStart);
   }
 
   return (
-    <InputGroup className="mb-3">
+    <div className={s.pw}>
       <Form.Control
-        type={inputType}
-        {...props}
-        ref={inputEl}
-        onBlur={saveCursorPosition}
         autoComplete="new-password"
+        {...props}
+        type={visible ? "text" : "password"}
+        ref={(el) => {
+          inputEl.current = el;
+          if (typeof ref === "function") ref(el);
+          else if (ref) ref.current = el;
+        }}
+        onBlur={saveCursorPosition}
       />
-      <Button onClick={showHide}>
-        <FaEye />
-      </Button>
-    </InputGroup>
+      <button
+        type="button"
+        className={s.eye}
+        onClick={showHide}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+      >
+        {visible ? <LuEyeOff size={18} /> : <LuEye size={18} />}
+      </button>
+    </div>
   );
-}
+});
 
 export default PasswordField;

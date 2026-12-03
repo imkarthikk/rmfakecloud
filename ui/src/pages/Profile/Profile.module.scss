@@ -1,0 +1,67 @@
+.page {
+  max-width: 720px;
+  padding: 40px;
+  color: var(--ink);
+  font-family: var(--font);
+  @media (max-width: 600px) { padding: 24px 16px; }
+}
+.title { font-size: 28px; font-weight: 500; letter-spacing: -.2px; margin: 0 0 32px; }
+
+.section { padding-bottom: 32px; & + & { padding-top: 32px; border-top: 1px solid var(--line); } }
+.h2 { font-size: 15px; font-weight: 500; letter-spacing: .3px; margin: 0 0 8px; }
+.sectionLead { font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+
+.row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+  margin: 0;
+  &:last-child { border-bottom: 0; }
+  @media (max-width: 600px) { grid-template-columns: 1fr; gap: 6px; }
+}
+.label { font-size: 13px; color: var(--ink-2); margin: 0; }
+.value { min-width: 0; }
+.text { font-size: 15px; overflow-wrap: anywhere; }
+// Inputs sit on the label's baseline line: nudge label to the input's text line.
+form .row { align-items: start; .label { padding-top: 10px; } }
+.submitRow { border-bottom: 0; @media (max-width: 600px) { .label { display: none; } } }
+
+.pw {
+  position: relative;
+  max-width: 360px;
+  :global(.form-control) { height: 40px; padding-right: 44px; border-radius: var(--r-md); }
+  :global(.form-control.is-invalid) { background-image: none; border-color: var(--maroon); }
+}
+.eye {
+  position: absolute; top: 4px; right: 4px;
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-2);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  &:hover { background: var(--wash-2); color: var(--ink); }
+  &:focus-visible { outline: none; box-shadow: var(--focus); }
+}
+.fieldError, .formError { font-size: 13px; color: var(--maroon); margin: 6px 0 0; }
+.formError { margin-top: 12px; }
+.success {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; color: var(--ink); margin: 12px 0 0;
+  svg { color: var(--blue); }
+}
+
+.btn.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 16px;
+  border-radius: var(--r-md); font-weight: 500;
+}
+.spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
