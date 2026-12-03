@@ -1,39 +1,17 @@
-import { BsFilePdf, BsFolder, BsFileEarmark, BsFileEarmarkText, BsCloud, BsFile, BsTrash } from "react-icons/bs";
+import { LuCloud, LuHardDrive, LuTrash2 } from "react-icons/lu";
+import FolderIcon from "../../components/FolderIcon";
+import FileTypeIcon from "../../components/FileTypeIcon";
 
-export default function FileIcon({ file }) {
+// Thin wrapper kept so old imports work. Special tree roots use line icons.
+const special = { device: LuHardDrive, trash: LuTrash2, cloud: LuCloud };
 
-  const Icon = () => {
-    if (!!file.icon) {
-      switch (file.icon) {
-        case "device":
-          return <BsFile />
-        case "trash":
-          return <BsTrash />
-        case "cloud":
-          return <BsCloud />
-        default:
-          return <BsFile />
-      }
-    }
-
-    if (file.isFolder) {
-      return <BsFolder />
-    }
-
-    if (file.type === "pdf") {
-      return <BsFilePdf />
-    }
-
-    if (file.type === "notebook") {
-      return <BsFileEarmarkText />
-    }
-
-    return <BsFileEarmark />
-  }
-
+export default function FileIcon({ file, size = 20 }) {
+  const Special = file.icon && (special[file.icon] || LuHardDrive);
   return (
-    <span style={{ padding: '0 0.5em 0 0' }}>
-      <Icon />
+    <span style={{ display: 'inline-flex', marginRight: 8, verticalAlign: 'middle' }}>
+      {Special ? <Special size={size} strokeWidth={1.5} />
+        : file.isFolder ? <FolderIcon size={size} shared={!!file.shared} />
+        : <FileTypeIcon type={file.type} size={size} />}
     </span>
   );
 }
