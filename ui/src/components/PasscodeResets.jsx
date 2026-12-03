@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import Button from "react-bootstrap/Button";
-import Container from "react-bootstrap/Container";
-import ListGroup from "react-bootstrap/ListGroup";
+import { LuKeyRound } from "react-icons/lu";
 
 import apiservice from "../services/api.service";
 import { useAuthState } from "../common/useAuthContext";
+import s from "./shell/Shell.module.scss";
 
 export default function PasscodeResets() {
   const { state: { user } } = useAuthState();
@@ -47,9 +47,9 @@ export default function PasscodeResets() {
   }
   if (error) {
     return (
-      <Container fluid className="pt-3">
-        <div className="alert alert-danger mb-0">{error}</div>
-      </Container>
+      <div className={s.banners}>
+        <div className="alert alert-danger mb-0" role="alert">Could not load passcode resets. {error}</div>
+      </div>
     );
   }
   if (resets.length === 0) {
@@ -57,30 +57,26 @@ export default function PasscodeResets() {
   }
 
   return (
-    <Container fluid className="pt-3">
-      <ListGroup className="mb-0">
-        {resets.map((r) => (
-          <ListGroup.Item
-            key={r.RequestID}
-            className="d-flex justify-content-between align-items-center"
-          >
-            <div>
-              <div><strong>Passcode reset requested</strong> — {r.DeviceName || "device"}</div>
-              <small className="text-muted">
-                {r.DeviceID} &middot; {new Date(r.Created).toLocaleString()}
-              </small>
+    <div className={s.banners}>
+      {resets.map((r) => (
+        <div key={r.RequestID} className={s.banner} role="status">
+          <span className={s.bannerIcon}><LuKeyRound size={18} strokeWidth={1.5} /></span>
+          <div className={s.bannerText}>
+            <div className={s.bannerTitle}>{r.DeviceName || "A device"} wants to reset its passcode</div>
+            <div className={s.bannerMeta}>
+              {r.DeviceID} &middot; {new Date(r.Created).toLocaleString()}
             </div>
-            <div className="d-flex gap-2">
-              <Button variant="outline-secondary" onClick={() => dismiss(r.RequestID)}>
-                Dismiss
-              </Button>
-              <Button variant="primary" onClick={() => approve(r.RequestID)}>
-                Approve
-              </Button>
-            </div>
-          </ListGroup.Item>
-        ))}
-      </ListGroup>
-    </Container>
+          </div>
+          <div className={s.bannerActions}>
+            <Button size="sm" variant="secondary" onClick={() => dismiss(r.RequestID)}>
+              Dismiss
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => approve(r.RequestID)}>
+              Approve
+            </Button>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
