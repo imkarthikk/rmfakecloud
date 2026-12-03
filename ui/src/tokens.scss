@@ -30,13 +30,20 @@
   --rail-w: 72px; --tree-w: 228px; --topbar-h: 72px; --row-h: 48px;
   --ease: cubic-bezier(.2,.8,.2,1); --dur: 140ms;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #f7f5f2; --ink-2: rgba(247,245,242,.68); --ink-3: rgba(247,245,242,.46);
-    --surface: #111112; --cream: #050505; --panel: #1a1a1c; --wash: rgba(179,180,196,.14);
-    --wash-2: rgba(179,180,196,.22); --hover: #232326; --line: rgba(255,255,255,.16);
-    --line-soft: rgba(255,255,255,.08); --blue: #4d93ff; --blue-wash: rgba(77,147,255,.14);
-    --folder: #3a5f99; --shadow-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
-    --focus: 0 0 0 2px #111112, 0 0 0 4px var(--blue);
-  }
+// Theme: light by default. Dark applies when forced (data-theme="dark") or when the OS
+// is dark and Light is not forced. Use `@include dark { ... }` for any dark-only rule.
+@mixin dark {
+  :root[data-theme="dark"] { @content; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { @content; } }
+}
+:root { color-scheme: light; --danger: var(--maroon); --danger-wash: rgba(155,0,50,.08); --backdrop-opacity: .4; }
+@include dark {
+  color-scheme: dark;
+  --ink: #f7f5f2; --ink-2: rgba(247,245,242,.68); --ink-3: rgba(247,245,242,.46);
+  --surface: #111112; --cream: #050505; --panel: #1a1a1c; --wash: rgba(179,180,196,.14);
+  --wash-2: rgba(179,180,196,.22); --hover: #232326; --line: rgba(255,255,255,.16);
+  --line-soft: rgba(255,255,255,.08); --blue: #4d93ff; --blue-wash: rgba(77,147,255,.14);
+  --folder: #3a5f99; --shadow-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
+  --focus: 0 0 0 2px #111112, 0 0 0 4px var(--blue);
+  --danger: #ff8fa8; --danger-wash: rgba(255,100,130,.12); --backdrop-opacity: .64;
 }

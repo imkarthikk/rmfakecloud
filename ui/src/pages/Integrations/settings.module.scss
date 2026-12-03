@@ -188,11 +188,10 @@
   grid-column: 1 / -1;
   padding: 10px 12px;
   border-radius: var(--r-md);
-  background: rgba(155, 0, 50, .08);
-  color: var(--maroon);
+  background: var(--danger-wash);
+  color: var(--danger);
   font-size: 13px;
   white-space: pre-wrap;
-  @media (prefers-color-scheme: dark) { background: rgba(255, 100, 130, .12); color: #ff9db1; }
 }
 
 .footer { gap: 8px; > * { margin: 0; } }

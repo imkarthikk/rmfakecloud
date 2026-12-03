@@ -8,6 +8,7 @@ import {
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
 import PasscodeResets from "./PasscodeResets";
+import ThemeSwitch from "./ThemeSwitch";
 import s from "./shell/Shell.module.scss";
 
 const NAV = [
@@ -72,6 +73,11 @@ function AvatarMenu({ user, onLogout }) {
         <div className={s.menuHead}>
           <span className={s.avatarLg}>{(email[0] || "?").toUpperCase()}</span>
           <span className={s.menuEmail}>{email}</span>
+        </div>
+        <Dropdown.Divider />
+        <div className={s.menuTheme}>
+          <span>Theme</span>
+          <ThemeSwitch />
         </div>
         <Dropdown.Divider />
         <Dropdown.Item as={NavLink} to="/profile"><LuUser size={18} strokeWidth={1.5} />Profile</Dropdown.Item>

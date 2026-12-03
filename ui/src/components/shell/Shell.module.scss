@@ -139,12 +139,21 @@
   &:hover, &[aria-expanded="true"] { box-shadow: 0 0 0 4px var(--wash-2); }
   &:focus-visible { outline: none; box-shadow: var(--focus); }
 }
-.menu { min-width: 248px; margin-top: 8px !important; }
+.menu { min-width: 272px; margin-top: 8px !important; }
 .menuHead {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 12px 6px;
+}
+.menuTheme {
+  display: grid;
+  gap: 8px;
+  padding: 4px 12px 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  > div { display: grid; }
+  button { padding: 0 6px; }
 }
 .avatarLg { width: 36px; height: 36px; font-size: 15px; }
 .menuEmail {

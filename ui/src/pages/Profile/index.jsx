@@ -1,5 +1,6 @@
 import { useAuthState } from "../../common/useAuthContext";
 import ResetPassword from "./ResetPassword";
+import ThemeSwitch from "../../components/ThemeSwitch";
 import s from "./Profile.module.scss";
 
 const Row = ({ label, children }) => (
@@ -16,6 +17,12 @@ const Home = () => {
   return (
     <div className={s.page}>
       <h1 className={s.title}>Profile</h1>
+
+      <section className={s.section} aria-labelledby="sec-theme">
+        <h2 id="sec-theme" className={s.h2}>Theme</h2>
+        <p className={s.sectionLead}>System follows your device setting.</p>
+        <ThemeSwitch />
+      </section>
 
       <section className={s.section} aria-labelledby="sec-account">
         <h2 id="sec-account" className={s.h2}>Account</h2>

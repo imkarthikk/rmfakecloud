@@ -112,9 +112,7 @@
   margin: 8px 0 12px;
   font-size: 13px;
   line-height: 20px;
-  color: var(--maroon);
-
-  @media (prefers-color-scheme: dark) { color: #ff7a9c; }
+  color: var(--danger);
 }
 
 .submit {

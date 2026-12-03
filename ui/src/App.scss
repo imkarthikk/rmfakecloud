@@ -3,7 +3,6 @@
 
 // ---------- Base ----------
 :root {
-  color-scheme: light dark;
   --bs-body-font-family: var(--font);
   --bs-body-font-size: 14px;
   --bs-body-line-height: 1.5;
@@ -241,8 +240,7 @@ div[role="button"] > p { margin: 1em; }
 .modal-title { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
 .modal-footer { padding: 8px 24px 24px; }
 .modal-footer > * { margin: 0; }
-.modal-backdrop { --bs-backdrop-bg: #000; --bs-backdrop-opacity: .4; }
-@media (prefers-color-scheme: dark) { .modal-backdrop { --bs-backdrop-opacity: .64; } }
+.modal-backdrop { --bs-backdrop-bg: #000; --bs-backdrop-opacity: var(--backdrop-opacity); }
 
 // ---------- Dropdowns ----------
 .dropdown-menu {
@@ -393,7 +391,7 @@ div[role="button"] > p { margin: 1em; }
 .spinner-grow { color: var(--ink-3); }
 
 // ---------- Dark mode bits bootstrap can't express with vars ----------
-@media (prefers-color-scheme: dark) {
+@include dark {
   .btn-close, .form-select { filter: invert(1) hue-rotate(180deg); }
   .form-select { filter: none; --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23f7f5f2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
 }
