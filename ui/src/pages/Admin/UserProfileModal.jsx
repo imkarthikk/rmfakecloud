@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import Form from "react-bootstrap/Form";
-import { Button, Card } from "react-bootstrap";
+import { Button, Modal } from "react-bootstrap";
+import s from "../Integrations/settings.module.scss";
 import apiService from "../../services/api.service";
 
-import { Alert } from "react-bootstrap";
 
 export default function UserProfileModal(params) {
   const { user, onSave, headerText, onClose } = params;
@@ -51,52 +51,40 @@ export default function UserProfileModal(params) {
   if (!user) return null;
   return (
     <Form onSubmit={handleSubmit}>
-      <Card>
-        <Card.Header>
-          <span>{headerText}</span>
-        </Card.Header>
-        <Card.Body>
-          <div>
-            <Form.Label>UserID</Form.Label>
-            <Form.Control
-              className="font-weight-bold"
-              placeholder=""
-              value={user.userid}
-              disabled
-            />
-            <Form.Label>Email</Form.Label>
-            <Form.Control
-              type="email"
-              className="font-weight-bold"
-              placeholder="Enter email"
-              name="email"
-              value={resetPasswordForm.email}
-              onChange={handleChange}
-            />
-            <Form.Group controlId="formPasswordRepeat" className="form-wrapper">
-              <Form.Label>New Password</Form.Label>
-              <Form.Control
-                type="password"
-                placeholder="new password"
-                value={resetPasswordForm.newPassword}
-                name="newPassword"
-                onChange={handleChange}
-              />
-            </Form.Group>
-
-            <Alert variant="danger" hidden={!formErrors.error}>
-              <Alert.Heading>An Error Occurred</Alert.Heading>
-              {formErrors.error}
-            </Alert>
-          </div>
-        </Card.Body>
-        <Card.Footer style={{ display: "flex", flex: "10", gap: "15px" }}>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
-          <Button onClick={onClose}>Close</Button>
-        </Card.Footer>
-      </Card>
+      <Modal.Header closeButton>
+        <Modal.Title className={s.modalTitle}>{headerText}</Modal.Title>
+      </Modal.Header>
+      <Modal.Body className={s.form}>
+        {formErrors.error && <div className={s.formError} role="alert">{formErrors.error}</div>}
+        <Form.Label>User ID</Form.Label>
+        <Form.Control
+          placeholder=""
+          value={user.userid}
+          disabled
+        />
+        <Form.Label>Email</Form.Label>
+        <Form.Control
+          type="email"
+          placeholder="name@example.com"
+          name="email"
+          value={resetPasswordForm.email}
+          onChange={handleChange}
+        />
+        <Form.Group controlId="formPasswordRepeat">
+          <Form.Label>New password</Form.Label>
+          <Form.Control
+            type="password"
+            placeholder="Leave blank to keep"
+            value={resetPasswordForm.newPassword}
+            name="newPassword"
+            onChange={handleChange}
+          />
+        </Form.Group>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" type="submit">Save</Button>
+      </Modal.Footer>
     </Form>
   );
 }

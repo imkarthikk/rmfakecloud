@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import Form from "react-bootstrap/Form";
-import { Button, Card } from "react-bootstrap";
+import { Button, Modal } from "react-bootstrap";
+import s from "./settings.module.scss";
 import apiService from "../../services/api.service";
 
-import { Alert } from "react-bootstrap";
 
 export default function IntegrationModal(params) {
   const { integration, onSave, headerText, onClose } = params;
@@ -65,156 +65,143 @@ export default function IntegrationModal(params) {
   if (!integration) return null;
   return (
     <Form onSubmit={handleSubmit}>
-      <Card>
-        <Card.Header>
-          <span>{headerText}</span>
-        </Card.Header>
-        <Card.Body>
-          <div>
-            <Alert variant="danger" hidden={!formErrors.error}>
-              <Alert.Heading>An Error Occurred</Alert.Heading>
-              <div style={{'white-space': 'pre-wrap'}}>
-                {formErrors.error}
-              </div>
-            </Alert>
+      <Modal.Header closeButton>
+        <Modal.Title className={s.modalTitle}>{headerText}</Modal.Title>
+      </Modal.Header>
+      <Modal.Body className={s.form}>
+        {formErrors.error && <div className={s.formError} role="alert">{formErrors.error}</div>}
 
-            <Form.Label>IntegrationID</Form.Label>
-            <Form.Control
-              className="font-weight-bold"
-              placeholder=""
-              value={integration.ID}
-              disabled
-            />
+        <Form.Label>ID</Form.Label>
+        <Form.Control
+          placeholder=""
+          value={integration.ID}
+          disabled
+        />
 
-            <Form.Label>Provider</Form.Label>
+        <Form.Label>Provider</Form.Label>
+        <Form.Select
+          name="provider"
+          value={integrationForm.provider}
+          onChange={handleChange}
+        >
+          <option value="localfs">Directory in file system</option>
+          <option value="webdav">WebDAV</option>
+          <option value="ftp">FTP</option>
+          <option value="dropbox">Dropbox</option>
+          <option value="webhook">Messaging webhook</option>
+          <option value="ics">ICS Calendar</option>
+        </Form.Select>
+
+        <Form.Label>Name</Form.Label>
+        <Form.Control
+          placeholder="Integration name"
+          value={integrationForm.name}
+          name="name"
+          onChange={handleChange}
+        />
+
+        {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
+          <>
+            <Form.Label>Address</Form.Label>
             <Form.Control
-              as="select"
-              name="provider"
-              value={integrationForm.provider}
+             placeholder="Server URL"
+             value={integrationForm.address}
+              name="address"
               onChange={handleChange}
-            >
-              <option value="localfs">Directory in file system</option>
-              <option value="webdav">WebDAV</option>
-              <option value="ftp">FTP</option>
-              <option value="dropbox">Dropbox</option>
-              <option value="webhook">Messaging webhook</option>
-              <option value="ics">ICS Calendar</option>
-            </Form.Control>
-
-            <Form.Label>Name</Form.Label>
+            />
+          </>
+        )}
+        {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
+          <>
+            <Form.Label>Username</Form.Label>
             <Form.Control
-              placeholder="Integration name"
-              value={integrationForm.name}
-              name="name"
+             placeholder="Username"
+             value={integrationForm.username}
+              name="username"
               onChange={handleChange}
             />
+          </>
+        )}
+        {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
+          <>
+            <Form.Label>Password</Form.Label>
+            <Form.Control
+              type="password"
+             placeholder="Password"
+             value={integrationForm.password}
+              name="password"
+              onChange={handleChange}
+            />
+          </>
+        )}
 
-            {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
-              <>
-                <Form.Label>Address</Form.Label>
-                <Form.Control
-                  placeholder="Server URL"
-                  value={integrationForm.address}
-                  name="address"
-                  onChange={handleChange}
-                />
-              </>
-            )}
-            {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
-              <>
-                <Form.Label>Username</Form.Label>
-                <Form.Control
-                  placeholder="Username"
-                  value={integrationForm.username}
-                  name="username"
-                  onChange={handleChange}
-                />
-              </>
-            )}
-            {(integrationForm.provider === "webdav" || integrationForm.provider === "ftp") && (
-              <>
-                <Form.Label>Password</Form.Label>
-                <Form.Control
-                  type="password"
-                  placeholder="Password"
-                  value={integrationForm.password}
-                  name="password"
-                  onChange={handleChange}
-                />
-              </>
-            )}
+        {integrationForm.provider === "ftp" && (
+          <Form.Check
+            name="activetransfers"
+            checked={integrationForm.activetransfers}
+            onChange={({ target }) => setIntegrationForm({ ...integrationForm, [target.name]: target.checked })}
+            label="Use active transfers"
+          />
+        )}
 
-            {integrationForm.provider === "ftp" && (
-              <Form.Check
-                name="activetransfers"
-                checked={integrationForm.activetransfers}
-                onChange={({ target }) => setIntegrationForm({ ...integrationForm, [target.name]: target.checked })}
-                label="Use actives transfers"
-              />
-            )}
+        {integrationForm.provider === "ics" && (
+          <>
+            <Form.Label>ICS URL</Form.Label>
+            <Form.Control
+             placeholder="https://example.com/calendar.ics"
+             value={integrationForm.address}
+              name="address"
+              onChange={handleChange}
+            />
+            <Form.Check
+              name="insecure"
+              checked={integrationForm.insecure}
+              onChange={({ target }) => setIntegrationForm({ ...integrationForm, [target.name]: target.checked })}
+              label="Ignore TLS certificate errors"
+            />
+          </>
+        )}
 
-            {integrationForm.provider === "ics" && (
-              <>
-                <Form.Label>ICS URL</Form.Label>
-                <Form.Control
-                  placeholder="https://example.com/calendar.ics"
-                  value={integrationForm.address}
-                  name="address"
-                  onChange={handleChange}
-                />
-                <Form.Check
-                  name="insecure"
-                  checked={integrationForm.insecure}
-                  onChange={({ target }) => setIntegrationForm({ ...integrationForm, [target.name]: target.checked })}
-                  label="Ignore TLS certificate errors"
-                />
-              </>
-            )}
+        {integrationForm.provider === "localfs" && (
+          <>
+            <Form.Label>Path</Form.Label>
+            <Form.Control
+             placeholder="Path"
+             value={integrationForm.path}
+              name="path"
+              onChange={handleChange}
+            />
+          </>
+        )}
 
-            {integrationForm.provider === "localfs" && (
-              <>
-                <Form.Label>Path</Form.Label>
-                <Form.Control
-                  placeholder="Path"
-                  value={integrationForm.path}
-                  name="path"
-                  onChange={handleChange}
-                />
-              </>
-            )}
+        {integrationForm.provider === "dropbox" && (
+          <>
+            <Form.Label>Access token</Form.Label>
+            <Form.Control
+             placeholder="Access token"
+             value={integrationForm.accesstoken}
+              name="accesstoken"
+              onChange={handleChange}
+            />
+          </>
+        )}
 
-            {integrationForm.provider === "dropbox" && (
-              <>
-                <Form.Label>Access Token</Form.Label>
-                <Form.Control
-                  placeholder="Access Token"
-                  value={integrationForm.accesstoken}
-                  name="accesstoken"
-                  onChange={handleChange}
-                />
-              </>
-            )}
-
-            {integrationForm.provider === "webhook" && (
-              <>
-                <Form.Label>Endpoint</Form.Label>
-                <Form.Control
-                  placeholder="https://automation.domain.tld/webhook/0123-456789-abc"
-                  value={integrationForm.endpoint}
-                  name="endpoint"
-                  onChange={handleChange}
-                />
-              </>
-            )}
-          </div>
-        </Card.Body>
-        <Card.Footer style={{ display: "flex", flex: "10", gap: "15px" }}>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        </Card.Footer>
-      </Card>
+        {integrationForm.provider === "webhook" && (
+          <>
+            <Form.Label>Endpoint</Form.Label>
+            <Form.Control
+             placeholder="https://automation.domain.tld/webhook/0123-456789-abc"
+             value={integrationForm.endpoint}
+              name="endpoint"
+              onChange={handleChange}
+            />
+          </>
+        )}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" type="submit">Save</Button>
+      </Modal.Footer>
     </Form>
   );
 }

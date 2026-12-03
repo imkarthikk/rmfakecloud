@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Form from "react-bootstrap/Form";
-import { Button, Card, Alert } from "react-bootstrap";
+import { Button, Modal } from "react-bootstrap";
+import s from "../Integrations/settings.module.scss";
 
 import apiService from "../../services/api.service";
 
@@ -8,8 +9,7 @@ export default function UserProfileModal(params) {
   const { onSave, onClose } = params;
 
   const [formErrors, setFormErrors] = useState({});
-  const [formInfo, setFormInfo] = useState({});
-  const [userForm, setUserForm] = useState({
+    const [userForm, setUserForm] = useState({
     newPassword: "",
     email: "",
     userid: "",
@@ -40,7 +40,6 @@ export default function UserProfileModal(params) {
 
     try {
       await apiService.createuser(userForm);
-      setFormInfo({ message: "Created" });
       onSave();
     } catch (e) {
       setFormErrors({ error: e.toString() });
@@ -49,59 +48,46 @@ export default function UserProfileModal(params) {
 
   return (
     <Form onSubmit={handleSubmit} autoComplete="off">
-      <Card>
-        <Card.Header>
-          <span>New User</span>
-        </Card.Header>
-        <Card.Body>
-          <Alert variant="danger" hidden={!formErrors.error}>
-            <Alert.Heading>An Error Occurred</Alert.Heading>
-            {formErrors.error}
-          </Alert>
+      <Modal.Header closeButton>
+        <Modal.Title className={s.modalTitle}>New user</Modal.Title>
+      </Modal.Header>
+      <Modal.Body className={s.form}>
+        {formErrors.error && <div className={s.formError} role="alert">{formErrors.error}</div>}
 
-          <Alert variant="info" hidden={!formInfo.message}>
-            {formInfo.message}
-          </Alert>
+        <Form.Label>User ID</Form.Label>
+        <Form.Control
+          autoComplete="blah"
+          placeholder=""
+          name="userid"
+          value={userForm.userid}
+          onChange={handleChange}
+        />
+        <Form.Label>Email</Form.Label>
+        <Form.Control
+          autoComplete="blah"
+          type="email"
+          placeholder="name@example.com"
+          name="email"
+          value={userForm.email}
+          onChange={handleChange}
+        />
 
-          <Form.Label>UserID</Form.Label>
+        <Form.Group controlId="formPasswordRepeat">
+          <Form.Label>Password</Form.Label>
           <Form.Control
             autoComplete="blah"
-            className="font-weight-bold"
-            placeholder=""
-            name="userid"
-            value={userForm.userid}
+            type="password"
+            placeholder="Password"
+            value={userForm.newPassword}
+            name="newPassword"
             onChange={handleChange}
           />
-          <Form.Label>Email</Form.Label>
-          <Form.Control
-            autoComplete="blah"
-            type="email"
-            className="font-weight-bold"
-            placeholder="Enter email"
-            name="email"
-            value={userForm.email}
-            onChange={handleChange}
-          />
-
-          <Form.Group controlId="formPasswordRepeat">
-            <Form.Label>Password</Form.Label>
-            <Form.Control
-              autoComplete="blah"
-              type="password"
-              placeholder="newPassword"
-              value={userForm.newPassword}
-              name="newPassword"
-              onChange={handleChange}
-            />
-          </Form.Group>
-        </Card.Body>
-        <Card.Footer style={{ display: "flex", gap: "15px" }}>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
-          <Button onClick={onClose}>Close</Button>
-        </Card.Footer>
-      </Card>
+        </Form.Group>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" type="submit">Save</Button>
+      </Modal.Footer>
     </Form>
   );
 }

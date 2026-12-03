@@ -1,7 +1,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Container, Alert, Spinner, Button } from "react-bootstrap";
-import { BsGearFill, BsFullscreenExit, BsArrowCounterclockwise, BsArrowClockwise } from "react-icons/bs";
+import { Spinner, Button } from "react-bootstrap";
+import { LuSettings, LuMinimize, LuMaximize, LuRotateCcw, LuRotateCw, LuMonitor } from "react-icons/lu";
+import s from "./ScreenShare.module.scss";
 import pako from "pako";
 import constants from "../../common/constants";
 
@@ -510,33 +511,31 @@ export default function ScreenShare() {
 
 
   return (
-    <Container className="mt-4">
-      {status === STATUS.ERROR && (
-        <Alert variant="info">
-          {errorMsg}
-          {disconnectedRef.current && (
-            <Button variant="outline-primary" size="sm" className="ms-3" onClick={reconnect}>
-              Reconnect
-            </Button>
+    <div className={s.page}>
+      <header className={s.head}>
+        <h1>Screen share</h1>
+        <span className={`${s.chip} ${s[status]}`}>
+          <span className={s.dot} />
+          {{ waiting: "Waiting", connecting: "Connecting", streaming: "Live", error: "Disconnected" }[status]}
+        </span>
+      </header>
+
+      {status !== STATUS.STREAMING && (
+        <div className={s.placeholder}>
+          {status === STATUS.ERROR ? <LuMonitor size={32} /> : <Spinner animation="border" size="sm" />}
+          <p>
+            {status === STATUS.ERROR ? errorMsg
+              : status === STATUS.CONNECTING ? "Connecting to reMarkable..."
+              : "Waiting for reMarkable to start screen sharing..."}
+          </p>
+          {status === STATUS.ERROR && disconnectedRef.current && (
+            <Button variant="primary" onClick={reconnect}>Reconnect</Button>
           )}
-        </Alert>
-      )}
-
-      {status === STATUS.WAITING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Waiting for reMarkable to start screen sharing...
-        </Alert>
-      )}
-
-      {status === STATUS.CONNECTING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Connecting to reMarkable...
-        </Alert>
+        </div>
       )}
 
       <div
+        className={poppedOut ? undefined : s.stage}
         style={poppedOut ? {
           position: "fixed",
           inset: 0,
@@ -558,7 +557,7 @@ export default function ScreenShare() {
           const isRotated = ((manualRotation % 360) + 360) % 360 % 180 !== 0;
           const canvasStyle = {
             background: "#000",
-            borderRadius: poppedOut ? 0 : "4px",
+            borderRadius: poppedOut ? 0 : "8px",
             transform: `rotate(${manualRotation}deg)`,
             transition: "transform 0.3s ease",
           };
@@ -597,7 +596,7 @@ export default function ScreenShare() {
         />
         {(() => {
           const light = poppedOut && isLightColor(resolveBackdrop(backdrop));
-          const btnVar = poppedOut ? (light ? "outline-dark" : "outline-light") : "outline-secondary";
+          const btnVar = poppedOut ? (light ? "outline-dark" : "outline-light") : "secondary";
           if (poppedOut) {
             return (
               <div ref={controlsRef} style={{
@@ -616,19 +615,19 @@ export default function ScreenShare() {
                   {controlsPosition === "right" ? (
                     <>
                       <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(false)} title="Exit fullscreen">
-                        <BsFullscreenExit />
+                        <LuMinimize size={16} />
                       </Button>
                       <Button variant={btnVar} size="sm" onClick={() => { setShowControls((s) => { if (!s) setPinnedPosition(controlsPosition); return !s; }); }} title="Options">
-                        <BsGearFill />
+                        <LuSettings size={16} />
                       </Button>
                     </>
                   ) : (
                     <>
                       <Button variant={btnVar} size="sm" onClick={() => { setShowControls((s) => { if (!s) setPinnedPosition(controlsPosition); return !s; }); }} title="Options">
-                        <BsGearFill />
+                        <LuSettings size={16} />
                       </Button>
                       <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(false)} title="Exit fullscreen">
-                        <BsFullscreenExit />
+                        <LuMinimize size={16} />
                       </Button>
                     </>
                   )}
@@ -641,15 +640,15 @@ export default function ScreenShare() {
                     zIndex: 10002,
                     display: "flex", flexDirection: "column", gap: 4,
                     background: light ? "rgba(255,255,255,0.95)" : "rgba(0,0,0,0.9)",
-                    borderRadius: 6, padding: 8,
+                    borderRadius: 12, padding: 8,
                     alignItems: "stretch", minWidth: 160,
                   }}>
                     <div style={{ display: "flex", gap: 4 }}>
                       <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r - 90)} title="Rotate counter-clockwise" style={{ flex: 1, whiteSpace: "nowrap" }}>
-                        <BsArrowCounterclockwise /> Rotate L
+                        <LuRotateCcw size={16} /> Rotate L
                       </Button>
                       <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r + 90)} title="Rotate clockwise" style={{ flex: 1, whiteSpace: "nowrap" }}>
-                        <BsArrowClockwise /> Rotate R
+                        <LuRotateCw size={16} /> Rotate R
                       </Button>
                     </div>
                     <Button variant={btnVar} size="sm" onClick={disconnect} title="End screenshare session">
@@ -694,23 +693,23 @@ export default function ScreenShare() {
             );
           }
           return (
-            <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r - 90)} title="Rotate left">
-                <BsArrowCounterclockwise />
+            <div className={s.toolbar}>
+              <Button variant={btnVar} onClick={() => setManualRotation((r) => r - 90)} title="Rotate left" aria-label="Rotate left">
+                <LuRotateCcw size={18} />
               </Button>
-              <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r + 90)} title="Rotate right">
-                <BsArrowClockwise />
+              <Button variant={btnVar} onClick={() => setManualRotation((r) => r + 90)} title="Rotate right" aria-label="Rotate right">
+                <LuRotateCw size={18} />
               </Button>
-              <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(true)}>
-                Fullscreen
+              <Button variant={btnVar} onClick={() => setPoppedOut(true)}>
+                <LuMaximize size={18} /> Fullscreen
               </Button>
-              <Button variant={btnVar} size="sm" onClick={disconnect}>
+              <Button variant="outline-danger" className={s.end} onClick={disconnect}>
                 Disconnect
               </Button>
             </div>
           );
         })()}
       </div>
-    </Container>
+    </div>
   );
 }

@@ -1,13 +1,17 @@
 import {useState} from "react";
 import { toast } from "react-toastify";
-import { Alert, Button, Modal, Table } from "react-bootstrap";
+import { Alert, Button, Form, Modal } from "react-bootstrap";
+import { LuPencil, LuPlus, LuSearch, LuTrash2, LuUsers } from "react-icons/lu";
 
 import useFetch from "../../hooks/useFetch";
 import Spinner from "../../components/Spinner";
 import UserProfileModal from "./UserProfileModal";
 import NewUserModal from "./NewUserModal";
 import apiService from "../../services/api.service";
-import { formatDate } from "../../common/date";
+import EmptyState from "../../components/EmptyState";
+import s from "../Integrations/settings.module.scss";
+
+const shortDate = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 const userListUrl = "users";
 
@@ -18,6 +22,7 @@ export default function UserList() {
   const [index, setIndex] = useState(false);
   const { data: userList, error, loading } = useFetch(`${userListUrl}`, index);
   const [ state, setState ] = useState({showModal: 0, modalUser: null});
+  const [query, setQuery] = useState("");
   const refresh = () =>{
     setIndex(previous => previous+1)
   }
@@ -50,9 +55,6 @@ export default function UserList() {
     );
   }
 
-  if (!userList.length) {
-    return <div>No users</div>;
-  }
   const newUser = e => {
     setState({
       showModal: NewUser,
@@ -97,40 +99,71 @@ export default function UserList() {
   //   setProfileForm({ ...profileForm, [target.name]: target.value });
   // }
 
+  const q = query.trim().toLowerCase();
+  const shown = userList.filter((x) => !q || [x.userid, x.email, x.name].some((v) => v && v.toLowerCase().includes(q)));
+
   return (
     <>
-      <h3>Users</h3>
-      <Table striped bordered hover>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>UserId</th>
-            <th>Email</th>
-            <th>Name</th>
-            <th>Role</th>
-            <th>Created At</th>
-            <th><Button onClick={newUser}>New User</Button></th>
-          </tr>
-        </thead>
-        <tbody>
-          {userList.map((x, index) => (
-            <tr key={x.userid} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-              <td>{index}</td>
-              <td>{x.userid}</td>
-              <td>{x.email}</td>
-              <td>{x.Name}</td>
-              <td>{x.isAdmin && "admin"}</td>
-              <td>{formatDate(x.CreatedAt)}</td>
-              <td><Button variant="danger" onClick={(e) => remove(e,x.userid)}>Delete</Button></td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+      <header className={s.head}>
+        <h1>Members</h1>
+        <Button variant="primary" className={s.addBtn} onClick={newUser}>
+          <LuPlus size={18} /> New user
+        </Button>
+      </header>
+      <p className={s.lede}>People who can sign in to this rmfakecloud and pair a tablet.</p>
 
-      <Modal show={state.showModal === UpdateUser} onHide={closeModal} className="transparent-modal">
-        <UserProfileModal user={state.modalUser} onSave={onSave} onClose={closeModal} headerText={`Change User Email/Password: ${state.modalUser?.userid}`} />
+      {!userList.length ? (
+        <EmptyState icon={<LuUsers size={40} />} title="No users" body="Add the first person who can sign in." />
+      ) : (
+        <>
+          <div className={s.toolbar}>
+            <div className={s.search}>
+              <LuSearch size={18} />
+              <Form.Control type="search" placeholder="Search members" aria-label="Search members" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+            <span className={s.count}>{userList.length} {userList.length === 1 ? "member" : "members"}</span>
+          </div>
+          <div className={`${s.colHead} ${s.memberCols}`}>
+            <span>Name</span><span className={s.cell}>Role</span><span className={s.cell}>Added</span><span />
+          </div>
+          <ul className={s.list} style={{ borderTop: 0 }}>
+            {shown.map((x) => {
+              const label = x.name || x.Name || x.email || x.userid;
+              const index = userList.indexOf(x);
+              return (
+                <li key={x.userid} className={`${s.row} ${s.member}`}>
+                  <button type="button" className={s.rowMain} onClick={() => openModal(index)}>
+                    <span className={s.avatar} aria-hidden="true">{label.charAt(0)}</span>
+                    <span className={s.text}>
+                      <span className={s.name}>{label}</span>
+                      {x.email && x.email !== label && <span className={s.sub}>{x.email}</span>}
+                      {x.userid !== x.email && <span className={s.sub}>{x.userid}</span>}
+                    </span>
+                  </button>
+                  <span className={`${s.cell} ${s.roleCell}`}>
+                    <span className={`${s.pill} ${x.isAdmin ? s.admin : ""}`}>{x.isAdmin ? "Admin" : "Member"}</span>
+                  </span>
+                  <span className={`${s.cell} ${s.created}`}>{shortDate(x.CreatedAt)}</span>
+                  <div className={s.actions}>
+                    <button type="button" className={s.iconBtn} onClick={() => openModal(index)} title="Edit" aria-label={`Edit ${x.userid}`}>
+                      <LuPencil size={18} />
+                    </button>
+                    <button type="button" className={`${s.iconBtn} ${s.danger}`} onClick={(e) => remove(e,x.userid)} title="Delete" aria-label={`Delete ${x.userid}`}>
+                      <LuTrash2 size={18} />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+            {!shown.length && <li className={s.state}>No members match “{query}”.</li>}
+          </ul>
+        </>
+      )}
+
+      <Modal show={state.showModal === UpdateUser} onHide={closeModal} centered>
+        <UserProfileModal user={state.modalUser} onSave={onSave} onClose={closeModal} headerText="Edit user" />
       </Modal>
-      <Modal show={state.showModal === NewUser} onHide={closeModal} className="transparent-modal">
+      <Modal show={state.showModal === NewUser} onHide={closeModal} centered>
         <NewUserModal onSave={onSave} onClose={closeModal} />
       </Modal>
     </>

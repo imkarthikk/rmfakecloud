@@ -1,14 +1,11 @@
-import Container from "react-bootstrap/Container";
-import Stack from "react-bootstrap/Stack";
 import UserList from "./UserList";
+import s from "../Integrations/settings.module.scss";
 
 const Home = () => {
   return (
-    <Container fluid>
-      <Stack>
-          <UserList />
-      </Stack>
-    </Container>
+    <div className={s.page}>
+      <UserList />
+    </div>
   );
 };
 

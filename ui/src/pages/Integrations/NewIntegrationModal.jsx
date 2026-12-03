@@ -1,15 +1,14 @@
 import React, { useState } from "react";
 import Form from "react-bootstrap/Form";
-import { Button, Card } from "react-bootstrap";
+import { Button, Modal } from "react-bootstrap";
+import s from "./settings.module.scss";
 import apiService from "../../services/api.service";
 
-import { Alert } from "react-bootstrap";
 
 export default function IntegrationProfileModal(params) {
   const { onSave, onClose } = params;
 
   const [formErrors, setFormErrors] = useState({});
-  const [formInfo, setFormInfo] = useState({});
   const [integrationForm, setIntegrationForm] = useState({
     name: "",
     provider: "localfs",
@@ -39,7 +38,6 @@ export default function IntegrationProfileModal(params) {
     console.log(integrationForm)
     try {
       await apiService.createintegration(integrationForm);
-      setFormInfo({ message: "Created" });
       onSave();
     } catch (e) {
       setFormErrors({ error: e.toString() });
@@ -48,28 +46,18 @@ export default function IntegrationProfileModal(params) {
 
   return (
     <Form onSubmit={handleSubmit} autoComplete="off">
-      <Card>
-        <Card.Header>
-          <span>New Integration</span>
-        </Card.Header>
-        <Card.Body>
-          <Alert variant="danger" hidden={!formErrors.error}>
-            <Alert.Heading>An Error Occurred</Alert.Heading>
-            <div style={{'white-space': 'pre-wrap'}}>
-              {formErrors.error}
-            </div>
-          </Alert>
-
-          <Alert variant="info" hidden={!formInfo.message}>
-            {formInfo.message}
-          </Alert>
+      <Modal.Header closeButton>
+        <Modal.Title className={s.modalTitle}>New integration</Modal.Title>
+      </Modal.Header>
+      <Modal.Body className={s.form}>
+          {formErrors.error && <div className={s.formError} role="alert">{formErrors.error}</div>}
 
           <Form.Label>Name</Form.Label>
           <Form.Control
             placeholder="Integration name"
             value={integrationForm.name}
             name="name"
-            autofocus
+            autoFocus
             onChange={handleChange}
           />
 
@@ -78,7 +66,6 @@ export default function IntegrationProfileModal(params) {
             name="provider"
             value={integrationForm.provider}
             onChange={handleChange}
-            className="mb-1"
           >
             <option value="localfs">Directory in file system</option>
             <option value="ftp">FTP</option>
@@ -146,7 +133,7 @@ export default function IntegrationProfileModal(params) {
               name="activetransfers"
               checked={integrationForm.activetransfers}
               onChange={({ target }) => setIntegrationForm({ ...integrationForm, [target.name]: target.checked })}
-              label="Use actives transfers"
+              label="Use active transfers"
             />
           )}
 
@@ -164,9 +151,9 @@ export default function IntegrationProfileModal(params) {
 
           {integrationForm.provider === "dropbox" && (
             <>
-              <Form.Label>Access Token</Form.Label>
+              <Form.Label>Access token</Form.Label>
               <Form.Control
-                placeholder="Access Token"
+                placeholder="Access token"
                 value={integrationForm.accesstoken}
                 name="accesstoken"
                 onChange={handleChange}
@@ -185,14 +172,11 @@ export default function IntegrationProfileModal(params) {
               />
             </>
           )}
-        </Card.Body>
-        <Card.Footer style={{ display: "flex", gap: "15px" }}>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
-          <Button variant="secondary" onClick={onClose}>Close</Button>
-        </Card.Footer>
-      </Card>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" type="submit">Save</Button>
+      </Modal.Footer>
     </Form>
   );
 }

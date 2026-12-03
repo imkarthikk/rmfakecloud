@@ -1,15 +1,32 @@
 import React, {useState} from "react";
 import useFetch from "../../hooks/useFetch";
 import Spinner from "../../components/Spinner";
-import {Alert, Button, Card, Container, Modal, Table} from "react-bootstrap";
+import EmptyState from "../../components/EmptyState";
+import {Alert, Button, Modal} from "react-bootstrap";
+import {LuCalendar, LuCloud, LuFolder, LuHardDrive, LuPencil, LuPlug, LuPlus, LuServer, LuTrash2, LuWebhook} from "react-icons/lu";
 import IntegrationModal from "./IntegrationModal";
 import NewIntegrationModal from "./NewIntegrationModal";
 import apiService from "../../services/api.service";
 import { toast } from "react-toastify";
+import s from "./settings.module.scss";
 const integrationListUrl = "integrations";
 
 const NewIntegration = 1;
 const UpdateIntegration = 2;
+
+const PROVIDERS: Record<string, {label: string, Icon: React.ComponentType<{size?: number}>}> = {
+  localfs: {label: "Local directory", Icon: LuFolder},
+  webdav: {label: "WebDAV", Icon: LuServer},
+  ftp: {label: "FTP", Icon: LuHardDrive},
+  dropbox: {label: "Dropbox", Icon: LuCloud},
+  webhook: {label: "Webhook", Icon: LuWebhook},
+  ics: {label: "Calendar (ICS)", Icon: LuCalendar},
+};
+
+function detail(i: any) {
+  return i.Address || i.Path || i.Endpoint || (i.Accesstoken ? "Access token saved" : "");
+}
+
 const Integrations = () => {
   const [index, setIndex] = useState(0);
   const { data: integrationList, error, loading } = useFetch(`${integrationListUrl}`, index);
@@ -39,10 +56,12 @@ const Integrations = () => {
 
   if (error) {
     return (
+      <div className={s.page}>
         <Alert variant="danger">
             <Alert.Heading>An Error Occurred</Alert.Heading>
             {`Error ${error.status}: ${error.statusText}`}
         </Alert>
+      </div>
     );
   }
 
@@ -72,45 +91,62 @@ const Integrations = () => {
     }
   }
 
+  const addButton = (
+    <Button variant="primary" className={s.addBtn} onClick={newIntegration}>
+      <LuPlus size={18} /> Add integration
+    </Button>
+  );
+
   return (
-    <Container>
-      <h3>Integrations</h3>
-      <Card>
-        <Table striped bordered hover className="mb-0">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>IntegrationId</th>
-              <th>Name</th>
-              <th>Provider</th>
-              <th><Button onClick={newIntegration}>New Integration</Button></th>
-            </tr>
-          </thead>
-          <tbody>
-            {!integrationList.length && (
-              <tr>
-                <td colSpan={5} className="text-center">No integration</td>
-              </tr>
-            )}
-            {integrationList.map((i, index) => (
-              <tr key={i.ID} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-                <td>{index}</td>
-                <td>{i.ID}</td>
-                <td>{i.Name}</td>
-                <td>{i.Provider}</td>
-                <td><Button variant="danger" onClick={(e) => remove(e,i.ID,i.Name)}>Delete</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        <Modal show={state.showModal === UpdateIntegration} onHide={closeModal} className="transparent-modal">
-          <IntegrationModal integration={state.modalIntegration} onSave={onSave} onClose={closeModal} headerText={`Change Integration: ${state.modalIntegration?.Name}`} />
-        </Modal>
-        <Modal show={state.showModal === NewIntegration} onHide={closeModal} className="transparent-modal">
-          <NewIntegrationModal onSave={onSave} onClose={closeModal} />
-        </Modal>
-      </Card>
-    </Container>
+    <div className={s.page}>
+      <header className={s.head}>
+        <h1>Integrations</h1>
+        {integrationList.length > 0 && addButton}
+      </header>
+      <p className={s.lede}>Storage and services your reMarkable can open files from or send files to.</p>
+
+      {!integrationList.length ? (
+        <EmptyState
+          icon={<LuPlug size={40} />}
+          title="No integrations yet"
+          body="Connect WebDAV, FTP, Dropbox, a webhook or a calendar to use it from your tablet."
+          action={addButton}
+        />
+      ) : (
+        <ul className={s.list}>
+          {integrationList.map((i, index) => {
+            const p = PROVIDERS[i.Provider] || {label: i.Provider, Icon: LuPlug};
+            const d = detail(i);
+            return (
+              <li key={i.ID} className={s.row}>
+                <button type="button" className={s.rowMain} onClick={() => openModal(index)}>
+                  <span className={s.tile}><p.Icon size={20} /></span>
+                  <span className={s.text}>
+                    <span className={s.name}>{i.Name}</span>
+                    <span className={s.sub}>{p.label}{d && ` · ${d}`}</span>
+                  </span>
+                </button>
+                <div className={s.actions}>
+                  <button type="button" className={s.iconBtn} onClick={() => openModal(index)} title="Edit" aria-label={`Edit ${i.Name}`}>
+                    <LuPencil size={18} />
+                  </button>
+                  <button type="button" className={`${s.iconBtn} ${s.danger}`} onClick={(e) => remove(e,i.ID,i.Name)} title="Delete" aria-label={`Delete ${i.Name}`}>
+                    <LuTrash2 size={18} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Modal show={state.showModal === UpdateIntegration} onHide={closeModal} centered>
+        <IntegrationModal integration={state.modalIntegration} onSave={onSave} onClose={closeModal} headerText="Edit integration" />
+      </Modal>
+      <Modal show={state.showModal === NewIntegration} onHide={closeModal} centered>
+        <NewIntegrationModal onSave={onSave} onClose={closeModal} />
+      </Modal>
+    </div>
   );
 };
 
