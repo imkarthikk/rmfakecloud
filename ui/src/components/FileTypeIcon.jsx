@@ -1,10 +1,13 @@
 // Page glyphs for documents. Same 40-unit grid, 2-unit corner radius family as FolderIcon.
 
+// 1 device px outline at every size, so small pages never dissolve into white.
+const EDGE = "color-mix(in srgb, var(--ink) 26%, transparent)";
+
 function Page({ children }) {
   return (
     <>
-      <path d="M11 4h12.5L31 11.5V34a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="var(--surface)" stroke="var(--line)" />
-      <path d="M23.5 4v5.5a2 2 0 0 0 2 2H31" fill="var(--panel)" stroke="var(--line)" strokeLinejoin="round" />
+      <path d="M11 4h12.5L31 11.5V34a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="var(--surface)" stroke={EDGE} vectorEffect="non-scaling-stroke" />
+      <path d="M23.5 4v5.5a2 2 0 0 0 2 2H31" fill="var(--panel)" stroke={EDGE} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       {children}
     </>
   );
@@ -28,15 +31,15 @@ const glyphs = {
   ),
   notebook: (
     <Page>
-      <g stroke="#9aa6bb" strokeWidth="1.2" strokeLinecap="round">
-        <path d="M13 17h14M13 21.5h14M13 26h14M13 30.5h9" opacity=".55" />
+      <g stroke="#8794ab" strokeWidth="1.4" strokeLinecap="round">
+        <path d="M13 17h14M13 21.5h14M13 26h14M13 30.5h9" opacity=".5" />
       </g>
-      <path d="M13.5 22.5c2-3 3.5-3.6 4.4-2.2.9 1.4-.6 4 .9 4.4 1.6.4 3-3.6 4.7-3.2 1.2.3.6 2.6 2 2.6" stroke="#5b6b86" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.5 22.5c2-3 3.5-3.6 4.4-2.2.9 1.4-.6 4 .9 4.4 1.6.4 3-3.6 4.7-3.2 1.2.3.6 2.6 2 2.6" stroke="color-mix(in srgb, #5b7099 72%, var(--ink))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </Page>
   ),
   unknown: (
     <Page>
-      <g stroke="var(--ink-3)" strokeWidth="1.4" strokeLinecap="round" opacity=".6">
+      <g stroke="var(--ink-3)" strokeWidth="1.8" strokeLinecap="round" opacity=".7">
         <path d="M14 19h12M14 23.5h12M14 28h7" />
       </g>
     </Page>

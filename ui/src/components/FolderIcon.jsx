@@ -6,11 +6,11 @@ export default function FolderIcon({ size = 40, shared = false }) {
         fill="color-mix(in srgb, var(--folder) 82%, var(--folder-dark))" />
       <rect x="4" y="14" width="32" height="19" rx="2" fill="var(--folder)" />
       {shared && (
-        <g fill="var(--folder-dark)">
-          <circle cx="17.5" cy="21" r="2.6" />
-          <path d="M12.2 29.5a5.3 5.3 0 0 1 10.6 0Z" />
-          <circle cx="24.2" cy="21.6" r="2.2" />
-          <path d="M23.9 25.2a4.6 4.6 0 0 1 4.9 4.3h-4.6a6.6 6.6 0 0 0-1.9-4Z" />
+        <g fill="color-mix(in srgb, var(--folder-dark) 72%, var(--ink))">
+          <circle cx="18" cy="21.5" r="2.1" />
+          <path d="M13.8 28.6a4.2 4.2 0 0 1 8.4 0Z" />
+          <circle cx="23.6" cy="22" r="1.8" />
+          <path d="M23.4 25a3.8 3.8 0 0 1 4.1 3.6h-3.8a5.4 5.4 0 0 0-1.6-3.3Z" />
         </g>
       )}
     </svg>
