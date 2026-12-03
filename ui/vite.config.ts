@@ -33,11 +33,11 @@ export default defineConfig({
     },
   },
   server: {
-	open: true,
-	port: 3001,
+	open: false,
+	port: 5173,
     proxy: {
       "/ui/api": {
-		target: "http://localhost:3000",
+		target: "http://localhost:3001",
 		changeOrigin: true
 	  }
     },
