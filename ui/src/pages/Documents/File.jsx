@@ -1,133 +1,112 @@
-import { useState, useEffect, useRef, useMemo } from "react";
-import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
-import Navbar from 'react-bootstrap/Navbar';
-import { FaChevronRight, FaChevronLeft, } from "react-icons/fa6";
-import { AiOutlineDownload } from "react-icons/ai";
+import { useEffect, useRef, useState } from "react";
+import { Dropdown } from "react-bootstrap";
+import { toast } from "react-toastify";
+import { Document, Page } from "react-pdf";
+import { LuArrowLeft, LuChevronDown, LuChevronLeft, LuChevronRight, LuDownload } from "react-icons/lu";
+import apiservice from "../../services/api.service";
 import constants from "../../common/constants";
+import FileTypeIcon from "../../components/FileTypeIcon";
+import s from "./Documents.module.scss";
 
-import apiservice from "../../services/api.service"
-import NameTag from "../../components/NameTag"
+export function downloadDoc(node, type = "pdf") {
+  return apiservice
+    .download(node.id, type === "pdf" ? undefined : type)
+    .then((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${node.name}.${type}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    })
+    .catch(() => toast.error(`Could not download “${node.name}”.`));
+}
 
-import { pdfjs, Document, Page } from "react-pdf";
-// import 'react-pdf/dist/Page/AnnotationLayer.css';
-// import 'react-pdf/dist/Page/TextLayer.css';
-// import 'react-pdf/dist/Page/TextLayer.css';
-//pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.js"
-// pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-//   'pdfjs-dist/build/pdf.worker.min.mjs',
-//   import.meta.url,
-// ).toString(); 
-
-
-export default function FileViewer({ file, onSelect }) {
-  const { data } = file;
-
-  const downloadUrl = `${constants.ROOT_URL}/documents/${file.id}`;
-
+export default function FileView({ file, parent, onOpen }) {
   const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  // const [width, setWidth] = useState(100);
-  const [height, setHeight] = useState(100);
-  const onLoadSuccess = (pdf) => {
+  const [pages, setPages] = useState(0);
+  const [height, setHeight] = useState(0);
+  const stage = useRef(null);
+
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setHeight(Math.floor(e.contentRect.height)));
+    ro.observe(stage.current);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     setPage(1);
-    setPages(pdf.numPages);
-  };
-  const onPrev = () => {
-    setPage((p) => {
-      return Math.max(p - 1, 1);
-    });
-  };
-  const onNext = () => {
-    setPage((p) => {
-      return Math.min(p + 1, pages);
-    });
-  };
-	const parent = useRef(null);
-	useEffect(() => {
-		const resizeObserver = new ResizeObserver((event) => {
-			// Depending on the layout, you may need to swap inlineSize with blockSize
-			// https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserverEntry/contentBoxSize
-			// setWidth(event[0].contentBoxSize[0].inlineSize);
-			setHeight(event[0].contentBoxSize[0].blockSize);
-		});
+    setPages(0);
+  }, [file.id]);
 
-		resizeObserver.observe(parent.current);
-	});
-
-  // TODO: add loading and error handling
-  const triggerDownload = (blob, filename) => {
-    var url = window.URL.createObjectURL(blob)
-    var a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  }
-
-  const onDownloadPdf = () => {
-    apiservice.download(data.id)
-      .then(blob => triggerDownload(blob, data.name + '.pdf'))
-      .catch(() => {})
-  }
-
-  const onDownloadRmdoc = () => {
-    apiservice.download(data.id, 'rmdoc')
-      .then(blob => triggerDownload(blob, data.name + '.rmdoc'))
-      .catch(() => {})
-  }
-
-  let options = useMemo(()=> {
-    return {
-      worker: new pdfjs.PDFWorker()
-    }
-  },[pdfjs])
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.closest("input, textarea, [contenteditable]")) return;
+      if (e.key === "ArrowLeft") setPage((p) => Math.max(p - 1, 1));
+      if (e.key === "ArrowRight") setPage((p) => Math.min(p + 1, pages || 1));
+      if (e.key === "Escape" && parent) onOpen(parent.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pages, parent, onOpen]);
 
   return (
-    <>
-      <Navbar style={{ marginLeft: '-12px' }}>
-        { file && (<div><NameTag node={file} onSelect={onSelect} /></div>) }
-      </Navbar>
+    <section className={s.viewer} aria-label={file.name}>
+      <header className={s.viewerHead}>
+        {parent && (
+          <button type="button" className={s.iconBtn} aria-label={`Back to ${parent.name}`} title={`Back to ${parent.name}`} onClick={() => onOpen(parent.id)}>
+            <LuArrowLeft size={20} />
+          </button>
+        )}
+        <FileTypeIcon type={file.type} size={24} />
+        <h1 className={s.viewerTitle} title={file.name}>{file.name}</h1>
 
-      <Navbar>
         {pages > 1 && (
-          <div>
-            <ButtonGroup aria-label="Basic example">
-              <Button size="sm" variant="outline-secondary" onClick={onPrev}><FaChevronLeft /></Button>
-              <Button size="sm" variant="outline-secondary" onClick={onNext}><FaChevronRight /></Button>
-            </ButtonGroup>
-            <span style={{ margin: '0 10px' }}>
-              Page: {page} of {pages}
-            </span>
+          <div className={s.pager}>
+            <button type="button" className={s.iconBtn} aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <LuChevronLeft size={18} />
+            </button>
+            <span className={s.pagerText} aria-live="polite">{page} / {pages}</span>
+            <button type="button" className={s.iconBtn} aria-label="Next page" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              <LuChevronRight size={18} />
+            </button>
           </div>
         )}
-        <div style={{ flex: 1 }}></div>
 
         <Dropdown align="end">
-          <Dropdown.Toggle size="sm" variant="secondary">
-            <AiOutlineDownload />
+          <Dropdown.Toggle as="button" type="button" bsPrefix={s.barBtn}>
+            <LuDownload size={16} /> Download <LuChevronDown size={14} />
           </Dropdown.Toggle>
-          <Dropdown.Menu>
-            <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
-            <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
+          <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+            <Dropdown.Item onClick={() => downloadDoc(file, "pdf")}>Download PDF</Dropdown.Item>
+            <Dropdown.Item onClick={() => downloadDoc(file, "rmdoc")}>Download .rmdoc</Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown>
+      </header>
 
-      </Navbar>
-
-
-      {file && (
-        <div ref={parent} style={{height: "95%"}}>
-		  <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}>
-            <Page pageNumber={page} 
-							// width={ width } 
-							height={ height} 
-							renderAnnotationLayer={false} 
-							renderTextLayer={false}
-						/>
-          </Document>
-        </div>
-      )}
-    </>
+      <div className={s.stage} ref={stage}>
+        <Document
+          key={file.id}
+          file={`${constants.ROOT_URL}/documents/${file.id}`}
+          onLoadSuccess={(pdf) => setPages(pdf.numPages)}
+          loading={<div className={s.pageSkeleton} />}
+          error={<div className={s.viewerError}>This file can’t be previewed. Download it instead.</div>}
+          className={s.pdf}
+        >
+          {height > 0 && (
+            <Page
+              pageNumber={page}
+              height={height - 48}
+              className={s.pdfPage}
+              loading={<div className={s.pageSkeleton} />}
+              renderAnnotationLayer={false}
+              renderTextLayer={false}
+            />
+          )}
+        </Document>
+      </div>
+    </section>
   );
 }

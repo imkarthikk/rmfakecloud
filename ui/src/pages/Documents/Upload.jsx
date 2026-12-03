@@ -1,90 +1,39 @@
-import { useMemo, useState } from "react";
-import { useDropzone } from "react-dropzone";
-import Spinner from "react-bootstrap/Spinner";
-import { toast } from "react-toastify";
+import { LuUpload } from "react-icons/lu";
 import apiservice from "../../services/api.service";
+import s from "./Documents.module.scss";
 
-import styles from "./Documents.module.scss";
+export const ACCEPT = {
+  "application/pdf": [],
+  "application/zip": [".zip", ".rmdoc"],
+  "application/epub+zip": [],
+};
+export const MAX_SIZE = 1024 ** 3; // 1GB
 
-async function uploadFilesInBatches(files, uploadFolder, batchSize = 100) {
-  const totalFiles = files.length;
-  let uploadedCount = 0;
-
-  while (uploadedCount < totalFiles) {
-    const batch = files.slice(uploadedCount, uploadedCount + batchSize);
+// Resolves true when everything was uploaded, false when the user declined an overwrite.
+export async function uploadFilesInBatches(files, uploadFolder, batchSize = 100) {
+  for (let done = 0; done < files.length; done += batchSize) {
+    const batch = files.slice(done, done + batchSize);
     try {
       await apiservice.upload(uploadFolder, batch);
-      uploadedCount += batchSize;
     } catch (e) {
       if (e.status === 409 && e.docId) {
-        if (window.confirm(`${e.message}\n\nOverwrite?`)) {
-          await apiservice.deleteDocument(e.docId);
-          await apiservice.upload(uploadFolder, batch);
-          uploadedCount += batchSize;
-          continue;
-        }
-        return;
+        if (!window.confirm(`${e.message}\n\nOverwrite?`)) return false;
+        await apiservice.deleteDocument(e.docId);
+        await apiservice.upload(uploadFolder, batch);
+        continue;
       }
-      console.error("Batch upload error:", e);
       throw e;
     }
   }
+  return true;
 }
 
-export default function StyledDropzone({filesUploaded, uploadFolder}) {
-  const [uploading, setUploading] = useState(false);
-
-  var onDrop = async (acceptedFiles) => {
-    try {
-      setUploading(true);
-      // TODO: add loading and error handling
-      await uploadFilesInBatches(acceptedFiles, uploadFolder);
-      // await delay(100)
-      filesUploaded();
-    } catch (e) {
-      toast.error("upload error" + e.toString());
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const {
-    getRootProps,
-    getInputProps,
-    isDragActive,
-    isDragAccept,
-    isDragReject,
-  } = useDropzone({
-     accept: {
-      "application/pdf":[], 
-      "application/zip":[".zip", ".rmdoc"], 
-      "application/epub+zip":[],
-     },
-    onDropAccepted: onDrop,
-    maxSize: 1 * 1024 * 1024 * 1024, // 1GB
-  });
-
-  const className = useMemo(() => {
-    return `${styles.upload}
-            ${isDragActive ? styles.uploadActive : ""}
-            ${isDragAccept ? styles.uploadAccept : ""}
-            ${isDragReject ? styles.uploadReject : ""}`;
-  }, [isDragActive, isDragReject, isDragAccept]);
-
-  const hint =
-    "Drag 'n' drop some files here, or click to select files to upload";
-  if (!uploading) {
-    return (
-      <div {...getRootProps({ className })}>
-        <input {...getInputProps()} />
-        <p>{hint}</p>
-      </div>
-    );
-  } else {
-    return (
-      <div>
-        <Spinner animation="grow" />
-      </div>
-    );
-  }
+export function DropOverlay({ folderName, reject }) {
+  return (
+    <div className={`${s.dropOverlay} ${reject ? s.reject : ""}`} aria-live="polite">
+      <div className={s.dropBadge}><LuUpload size={24} /></div>
+      <div className={s.dropTitle}>{reject ? "That file type can’t be uploaded" : `Drop to upload to ${folderName}`}</div>
+      <div className={s.dropBody}>PDF, EPUB and .rmdoc files, up to 1 GB each</div>
+    </div>
+  );
 }

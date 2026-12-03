@@ -1,110 +1,315 @@
-import { useState } from "react";
-import Navbar from 'react-bootstrap/Navbar';
-import { Button, InputGroup, Form } from "react-bootstrap";
-import Modal from 'react-bootstrap/Modal';
-import { BsFillGridFill } from "react-icons/bs";
-import { FaList } from "react-icons/fa";
-import { ToggleButton, ToggleButtonGroup } from "react-bootstrap";
-
-import apiservice from "../../services/api.service"
-import styles from "./Documents.module.scss"
-
-import Upload from "./Upload"
-import FileList from "./FileList";
-import NameTag from "../../components/NameTag"
+import { Fragment, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useDropzone } from "react-dropzone";
+import { Button, Dropdown, Form, Modal } from "react-bootstrap";
 import { toast } from "react-toastify";
+import {
+  LuCheck, LuChevronDown, LuChevronRight, LuDownload, LuFolderInput, LuFolderPlus, LuGrid,
+  LuLayoutGrid, LuList, LuPencil, LuPlus, LuTrash2, LuUpload, LuX,
+} from "react-icons/lu";
+import apiservice from "../../services/api.service";
+import EmptyState from "../../components/EmptyState";
+import FolderIcon from "../../components/FolderIcon";
+import FileList from "./FileList";
+import { downloadDoc } from "./File";
+import { updateDoc } from "./index";
+import { ACCEPT, MAX_SIZE, DropOverlay, uploadFilesInBatches } from "./Upload";
+import s from "./Documents.module.scss";
 
-export default function Folder({ selection, onSelect, onUpdate }) {
-  const [listStyle, setListStyle] = useState("list");
-  const [folderName, setFolderName] = useState("");
-  const [showCreateFileModal, setShowCreateFolder] = useState(false);
-  const [selectedIds, setSelectedIds] = useState([]);
+const VIEWS = [
+  { id: "list", label: "List", Icon: LuList },
+  { id: "grid", label: "Grid", Icon: LuGrid },
+  { id: "large", label: "Large grid", Icon: LuLayoutGrid },
+];
+const VIEW_KEY = "documents.view";
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  const folder = selection
-
-  const onCreateFolderClick = async () => {
-    const res = await apiservice.createFolder({ name: folderName, parentId: selection.id });
-    console.log("created folder with id", res.ID);
-    setFolderName("");
-    setShowCreateFolder(false);
-
-    onUpdate();
-  }
-
-  const onDeleteClick = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete the selected item(s)?`)) return;
-    for (const id of selectedIds) {
-      const file = folder.children.find(f => f.id === id);
-      const name = file?.data?.name || id;
-      try {
-        await apiservice.deleteDocument(id);
-        toast.success(`Deleted ${name}`);
-      } catch (e) {
-        toast.error(`Failed to delete ${name}`);
-      }
+export default function Folder({ folder, trail, loading, index, isInside, onOpen, onMove, refresh }) {
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) || "list";
+    } catch {
+      return "list";
     }
-    setSelectedIds([]);
-    onUpdate();
-  }
+  });
+  const pickView = (v) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* private mode: keep it for this visit only */
+    }
+  };
+  const [selected, setSelected] = useState(() => new Set());
+  const [dialog, setDialog] = useState(null); // { kind, items }
+  const [slot, setSlot] = useState(null);
+  useEffect(() => setSlot(document.getElementById("topbar-actions")), []);
 
-  const fileUploaded = () => {
-    onUpdate();
-  }
+  const items = folder?.children || [];
+  const inTrash = trail[0]?.id === "trash";
+  const isSearch = folder?.id === "search";
+  // drop ids that vanished after a refresh
+  useEffect(() => setSelected((p) => new Set(items.filter((i) => p.has(i.id)).map((i) => i.id))), [items]);
 
-  const handleSelectItem = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && !dialog && setSelected(new Set());
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog]);
+
+  const upload = (files) =>
+    toast.promise(
+      uploadFilesInBatches(files, folder.id).finally(refresh),
+      {
+        pending: `Uploading ${plural(files.length, "file")}…`,
+        success: { render: ({ data }) => (data ? `Uploaded ${plural(files.length, "file")}` : "Upload stopped") },
+        error: { render: ({ data }) => `Upload failed. ${data?.message || ""}` },
+      }
     );
+
+  const { getRootProps, getInputProps, isDragActive, isDragReject, open: openPicker } = useDropzone({
+    accept: ACCEPT,
+    maxSize: MAX_SIZE,
+    noClick: true,
+    noKeyboard: true,
+    disabled: loading || inTrash || isSearch,
+    onDropAccepted: upload,
+    onDropRejected: (r) => toast.error(`${plural(r.length, "file")} skipped. Only PDF, EPUB and .rmdoc files up to 1 GB can be uploaded.`),
+  });
+
+  const onAction = async (kind, list) => {
+    if (kind === "open") return onOpen(list[0].id);
+    if (kind === "pdf" || kind === "rmdoc") {
+      for (const it of list.filter((i) => !i.isFolder)) await downloadDoc(it, kind);
+      return;
+    }
+    setDialog({ kind, items: list });
   };
 
-  // this should generally not happen, but just in case
-  if (!folder) {
-    return "nothing selected"
-  }
+  const sel = items.filter((i) => selected.has(i.id));
+  const selFiles = sel.filter((i) => !i.isFolder);
+  const bar = sel.length > 0 && (
+    <div className={s.bar}>
+      <span className={s.barCount}>{sel.length} selected</span>
+      <button type="button" className={s.barBtn} disabled={!selFiles.length} onClick={() => onAction("pdf", selFiles)}>
+        <LuDownload size={16} /> Download
+      </button>
+      <button type="button" className={s.barBtn} onClick={() => onAction("move", sel)}>
+        <LuFolderInput size={16} /> Move
+      </button>
+      {sel.length === 1 && (
+        <button type="button" className={s.barBtn} onClick={() => onAction("rename", sel)}>
+          <LuPencil size={16} /> Rename
+        </button>
+      )}
+      <button type="button" className={`${s.barBtn} ${s.danger}`} onClick={() => onAction("delete", sel)}>
+        <LuTrash2 size={16} /> Delete
+      </button>
+      <button type="button" className={`${s.iconBtn} ${s.barClear}`} aria-label="Clear selection" title="Clear selection" onClick={() => setSelected(new Set())}>
+        <LuX size={18} />
+      </button>
+    </div>
+  );
+
+  const newMenu = !inTrash && !isSearch && !loading && (
+    <Dropdown align="end">
+      <Dropdown.Toggle variant="primary" bsPrefix={`btn ${s.newBtn}`}>
+        <LuPlus size={18} /> New
+      </Dropdown.Toggle>
+      <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+        <Dropdown.Item onClick={openPicker}><LuUpload size={18} /> Upload files</Dropdown.Item>
+        <Dropdown.Item onClick={() => setDialog({ kind: "newFolder", items: [] })}><LuFolderPlus size={18} /> New folder</Dropdown.Item>
+      </Dropdown.Menu>
+    </Dropdown>
+  );
+
+  const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
+
   return (
-    <>
-      <Navbar style={{ marginLeft: '-12px' }}>
-        { folder && (<div><NameTag node={folder} onSelect={onSelect} /></div>) }
-      </Navbar>
+    <section className={s.mainWrap} {...getRootProps()} aria-label={folder?.name || "Files"}>
+      <input {...getInputProps()} />
+      {slot && newMenu && createPortal(newMenu, slot)}
+      <div className={s.main}>
+        <header className={s.head}>
+          {trail.length > 1 && (
+            <nav className={s.crumbs} aria-label="Breadcrumb">
+              {trail.slice(0, -1).map((n) => (
+                <Fragment key={n.id}>
+                  <button type="button" onClick={() => onOpen(n.id)}>{n.name}</button>
+                  <LuChevronRight size={14} aria-hidden="true" />
+                </Fragment>
+              ))}
+            </nav>
+          )}
+          <div className={s.titleRow}>
+            <h1 className={s.title}>{folder?.name || "All files"}</h1>
+            <div className={s.titleActions}>
+              {!slot && newMenu}
+              <Dropdown align="end">
+                <Dropdown.Toggle as="button" type="button" bsPrefix={s.viewBtn} aria-label={`View: ${current.label}`}>
+                  <current.Icon size={18} /> <LuChevronDown size={14} />
+                </Dropdown.Toggle>
+                <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+                  {VIEWS.map((v) => (
+                    <Dropdown.Item key={v.id} active={false} onClick={() => pickView(v.id)} aria-checked={v.id === view} role="menuitemradio">
+                      <v.Icon size={18} /> <span className={s.grow}>{v.label}</span>
+                      {v.id === view && <LuCheck size={16} />}
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown>
+            </div>
+          </div>
+        </header>
 
-      <Navbar className={styles.filedivider}>
-        <Button size="sm" variant="outline" onClick={() => setShowCreateFolder(true)}>Create Folder</Button>
-        <div className={styles.stretch}></div>
-        <Button size="sm" onClick={onDeleteClick} disabled={selectedIds.length === 0}>Delete</Button>
-        <ToggleButtonGroup value={listStyle} onChange={(v) => setListStyle(v)} name="abc">
-          <ToggleButton id="grid" name="grid" size="sm" value="grid" variant="outline">
-            <BsFillGridFill />
-          </ToggleButton>
-          <ToggleButton id="list" name="list" size="sm" value="list" variant="outline">
-            <FaList />
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Navbar>
+        {loading ? (
+          <div className={s.skeleton} aria-busy="true" aria-label="Loading files">
+            {[62, 48, 70, 40, 55, 66].map((w, i) => (
+              <div key={i} className={s.skelRow}>
+                <span className={s.skelIcon} />
+                <span className={s.skelText} style={{ width: `${w}%` }} />
+                <span className={s.skelMeta} />
+              </div>
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          isSearch ? (
+            <EmptyState icon={<FolderIcon size={72} />} title="No matches" body="Try a shorter or different name." />
+          ) : <EmptyState
+            icon={<FolderIcon size={72} />}
+            title={inTrash ? "Trash is empty" : "This folder is empty"}
+            body={inTrash ? "Files you delete on your reMarkable show up here." : "Drag PDFs, EPUBs or .rmdoc files here, or use New to add some."}
+            action={!inTrash && <Button variant="secondary" onClick={openPicker}><LuUpload size={18} /> Upload files</Button>}
+          />
+        ) : (
+          <FileList items={items} view={view} selected={selected} setSelected={setSelected} bar={bar} onOpen={(it) => onOpen(it.id)} onAction={onAction} onMove={onMove} />
+        )}
+      </div>
 
-      <Upload filesUploaded={fileUploaded} uploadFolder={selection.id}></Upload>
-      <FileList
-        listStyle={listStyle}
-        files={folder.children}
-        onSelect={onSelect}
-        selectedIds={selectedIds}
-        onSelectItem={handleSelectItem}
-      />
+      {isDragActive && <DropOverlay folderName={folder?.name} reject={isDragReject} />}
 
-      <Modal show={showCreateFileModal} onHide={() => setShowCreateFolder(false)}>
+      {dialog && (
+        <Dialog
+          {...dialog}
+          folder={folder}
+          index={index}
+          isInside={isInside}
+          onMove={onMove}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setSelected(new Set());
+            refresh();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Dialog({ kind, items, folder, index, isInside, onMove, onClose, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(kind === "rename" ? items[0].name : "");
+  const [target, setTarget] = useState(null);
+  const one = items.length === 1 ? `“${items[0].name}”` : plural(items.length, "item");
+
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (ok) toast.success(ok);
+      onDone();
+    } catch (e) {
+      toast.error(e?.message || "Something went wrong. Try again.");
+      setBusy(false);
+    }
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (kind === "newFolder" && n)
+      return run(() => apiservice.createFolder({ name: n, parentId: folder.id === "root" ? "" : folder.id }), `Created “${n}”`);
+    if (kind === "rename" && n) {
+      const parentId = index[items[0].id]?.parentId;
+      return run(() => updateDoc(items[0], n, parentId), `Renamed to “${n}”`);
+    }
+    if (kind === "move" && target) return run(() => onMove(items.map((i) => i.id), target));
+    if (kind === "delete")
+      return run(async () => {
+        for (const it of items) await apiservice.deleteDocument(it.id);
+      }, `Deleted ${one}`);
+  };
+
+  // every folder under All files, indented, minus the moved items and their insides
+  const folders = [];
+  if (kind === "move") {
+    const walk = (n, depth) => {
+      folders.push({ node: n, depth, disabled: items.some((i) => isInside(n.id, i.id)) });
+      (n.children || []).filter((c) => c.isFolder).forEach((c) => walk(c, depth + 1));
+    };
+    walk(index.root.node, 0);
+  }
+
+  const copy = {
+    newFolder: { title: "New folder", cta: "Create" },
+    rename: { title: "Rename", cta: "Rename" },
+    move: { title: `Move ${one}`, cta: "Move" },
+    delete: { title: `Delete ${one}?`, cta: "Delete" },
+  }[kind];
+  const canSubmit = kind === "delete" || (kind === "move" ? !!target : !!name.trim() && !(kind === "rename" && name.trim() === items[0].name));
+
+  return (
+    <Modal show onHide={onClose} centered>
+      <Form onSubmit={submit}>
         <Modal.Header closeButton>
-          Create a new folder
+          <Modal.Title>{copy.title}</Modal.Title>
         </Modal.Header>
-
         <Modal.Body>
-          <InputGroup className="mb-3">
-            <Form.Control autoFocus={true} type="text" value={folderName} onChange={(e) => setFolderName(e.currentTarget.value)} />
-
-            <Button variant="primary" onClick={onCreateFolderClick}>Create</Button>
-
-          </InputGroup>
+          {(kind === "newFolder" || kind === "rename") && (
+            <Form.Control
+              autoFocus
+              aria-label="Name"
+              placeholder="Folder name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onFocus={(e) => e.target.select()}
+            />
+          )}
+          {kind === "delete" && (
+            <p className={s.dialogText}>
+              {items.length === 1 ? "It" : "They"} will be removed from your cloud and from every paired reMarkable. You can’t undo this.
+            </p>
+          )}
+          {kind === "move" && (
+            <div className={s.picker} role="listbox" aria-label="Destination folder">
+              {folders.map(({ node, depth, disabled }) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  role="option"
+                  aria-selected={target === node.id}
+                  disabled={disabled}
+                  className={`${s.pickRow} ${target === node.id ? s.active : ""}`}
+                  style={{ paddingLeft: 12 + depth * 20 }}
+                  onClick={() => setTarget(node.id)}
+                  onDoubleClick={() => !disabled && run(() => onMove(items.map((i) => i.id), node.id))}
+                >
+                  <FolderIcon size={24} />
+                  <span className={s.name}>{node.name}</span>
+                  {target === node.id && <LuCheck size={16} />}
+                </button>
+              ))}
+            </div>
+          )}
         </Modal.Body>
-      </Modal>
-    </>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant={kind === "delete" ? "danger" : "primary"} disabled={busy || !canSubmit}>
+            {copy.cta}
+          </Button>
+        </Modal.Footer>
+      </Form>
+    </Modal>
   );
 }

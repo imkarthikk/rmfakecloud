@@ -1,71 +1,88 @@
-import { Tree } from 'react-arborist';
-import FileIcon from './FileIcon';
+import { useEffect, useState } from "react";
+import { LuChevronRight, LuTrash2 } from "react-icons/lu";
+import { DND, dragIds } from "./FileList";
+import s from "./Documents.module.scss";
 
-import styles from "./Documents.module.scss"
+export default function Tree({ roots, currentId, trailIds, onOpen, onMove }) {
+  const [open, setOpen] = useState(() => new Set(["root"]));
+  const [dropId, setDropId] = useState(null);
 
-const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 700 }) => {
-  const onTreeSelect = (sel) => {
-    if (sel.length > 0) {
-      const node = sel[0];
-      onSelect(node);
-    }
-  }
+  // keep the path to the current item expanded
+  const trailKey = trailIds.join("/");
+  useEffect(() => setOpen((o) => new Set([...o, ...trailKey.split("/")])), [trailKey]);
 
-  function Node({ node, style, dragHandle }) {
+  const toggle = (id) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+
+  const dropProps = (id) => ({
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes(DND)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setDropId(id);
+    },
+    onDragLeave: () => setDropId(null),
+    onDrop: (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setDropId(null);
+      const ids = dragIds(e);
+      if (ids.length) onMove(ids, id);
+    },
+  });
+
+  const row = (node, depth, icon) => {
+    const folders = (node.children || []).filter((c) => c.isFolder);
+    const isOpen = open.has(node.id);
+    const cls = [s.treeRow, currentId === node.id && s.active, dropId === node.id && s.dropTarget].filter(Boolean).join(" ");
     return (
-      <div
-        style={style}
-        ref={dragHandle}
-        className={ node.isSelected ? styles.selected : ""}
-      >
-        <div className={itemClassName(node.data)}>
-          <FileIcon file={node.data} />
-          {node.data.name}
+      <li key={node.id} role="none">
+        <div className={cls} style={{ paddingLeft: 4 + depth * 16 }} {...dropProps(node.id)}>
+          {folders.length > 0 ? (
+            <button
+              type="button"
+              className={`${s.chevron} ${isOpen ? s.open : ""}`}
+              aria-label={`${isOpen ? "Collapse" : "Expand"} ${node.name}`}
+              onClick={() => toggle(node.id)}
+            >
+              <LuChevronRight size={16} />
+            </button>
+          ) : (
+            <span className={s.chevron}>{icon}</span>
+          )}
+          <button
+            type="button"
+            role="treeitem"
+            aria-current={currentId === node.id ? "page" : undefined}
+            aria-expanded={folders.length ? isOpen : undefined}
+            className={s.treeLabel}
+            onClick={() => onOpen(node.id)}
+          >
+            {node.name}
+          </button>
         </div>
-      </div>
+        {isOpen && folders.length > 0 && <ul role="group">{folders.map((f) => row(f, depth + 1))}</ul>}
+      </li>
     );
-  }
+  };
 
-  function Cursor({ top, left }) {
-    return <div style={{ top, left }}></div>;
-  }
-
-  const itemClassName = (item) => {
-    if (item.isFolder) return "treeitem-nodename is-folder";
-    return "treeitem-nodename";
-  }
-
-  if (entries && !entries.length) {
-    return <div>No documents</div>;
-  }
   return (
-    <div>
-      <Tree
-        ref={(arg) => {
-          if (treeRef.current == null) {
-            if (arg) treeRef.current = arg
-          }
-
-          return treeRef.current
-        }}
-        data={entries}
-        selection={selection?.id}
-        rowHeight={36}
-        indent={36}
-        width="100%"
-        height={height}
-        renderCursor={Cursor}
-        searchTerm={term}
-        onSelect={onTreeSelect}
-        className="documents-tree"
-        disableEdit={true}
-        disableDrag={true}
-        disableDrop={true}
-        openByDefault={false}
-      >
-        {Node}
-      </Tree>
-    </div>
-  )
+    <nav className={s.treeInner}>
+      <div className={s.treeHeading}>Folders</div>
+      {!roots ? (
+        <div className={s.treeSkeleton} aria-hidden="true">
+          {[72, 56, 64].map((w) => <span key={w} style={{ width: `${w}%` }} />)}
+        </div>
+      ) : (
+        <>
+          <ul role="tree" className={s.treeList}>{row(roots[0], 0)}</ul>
+          <ul role="tree" className={`${s.treeList} ${s.treeFoot}`}>{row(roots[1], 0, <LuTrash2 size={16} />)}</ul>
+        </>
+      )}
+    </nav>
+  );
 }
-export default DocumentTree;

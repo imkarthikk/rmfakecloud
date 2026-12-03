@@ -1,261 +1,119 @@
-import DocumentTree from "./Tree";
-import apiservice from "../../services/api.service"
-import { useEffect, useRef, useState } from "react";
-import { useParams, useHistory } from "react-router-dom";
-import { Container, Row, Col } from "react-bootstrap";
-import File from "./File";
-import Folder from "./Folder";
-import Navbar from 'react-bootstrap/Navbar';
-import { BsSearch } from "react-icons/bs";
-import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
-import InputGroup from 'react-bootstrap/InputGroup';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useHistory, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
-import { useAuthState } from "../../common/useAuthContext";
+import apiservice from "../../services/api.service";
+import constants from "../../common/constants";
+import Tree from "./Tree";
+import Folder from "./Folder";
+import File from "./File";
+import s from "./Documents.module.scss";
 
-import styles from "./Documents.module.scss";
+// The API has no client method for PUT /documents (rename + move share it).
+export function updateDoc(node, name, parentId) {
+  return fetch(`${constants.ROOT_URL}/documents`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ documentId: node.id, name, parentId: parentId === "root" ? "" : parentId }),
+  }).then(async (r) => {
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  });
+}
 
-export default function DocumentList() {
-  const [selected, setSelected] = useState(null);
-  const [term, setTerm] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
-  const [counter, setCounter] = useState(0);
-  const [entries, setEntries] = useState([])
-  const [initialSelectionSet, setInitialSelectionSet] = useState(false);
-  const [treeHeight, setTreeHeight] = useState(700);
-
-  const { itemId } = useParams();
+export default function Documents() {
+  const { itemId = "root" } = useParams();
   const history = useHistory();
-  const { state: { user } } = useAuthState();
-
-  const treeRef = useRef(null);
-  const treeContainerRef = useRef(null);
-  const lastSelectedId = useRef(null);
-
-  useEffect(() => {
-    lastSelectedId.current = selected?.id || null;
-  }, [selected]);
+  const q = new URLSearchParams(useLocation().search).get("q")?.trim().toLowerCase() || "";
+  const [roots, setRoots] = useState(null);
+  const [counter, setCounter] = useState(0);
+  const refresh = useCallback(() => setCounter((c) => c + 1), []);
 
   useEffect(() => {
-    if (lastSelectedId.current && treeRef.current && typeof treeRef.current.get === 'function') {
-      const node = treeRef.current.get(lastSelectedId.current);
-      if (node && node !== selected) {
-        setSelected(node);
-      }
-    }
-  }, [entries]);
+    apiservice
+      .listDocument()
+      .then(({ Entries, Trash }) =>
+        setRoots([
+          { id: "root", name: "All files", isFolder: true, children: Entries || [] },
+          { id: "trash", name: "Trash", isFolder: true, children: Trash || [] },
+        ])
+      )
+      .catch((e) => toast.error(`Could not load your files. ${e?.message || ""}`));
+  }, [counter]);
 
-  const toggleNode = (node) => {
-    if (node == null) {
-      return
-    }
-    if (typeof node.toggle !== 'function') {
-      return
-    }
+  // id -> { node, parentId }, so routing, breadcrumbs and moves are plain lookups
+  const index = useMemo(() => {
+    const idx = {};
+    const walk = (node, parentId) => {
+      idx[node.id] = { node, parentId };
+      (node.children || []).forEach((c) => walk(c, node.id));
+    };
+    (roots || []).forEach((r) => walk(r, null));
+    return idx;
+  }, [roots]);
 
-    node.toggle()
+  function isInside(id, ancestorId) {
+    for (let p = id; p; p = index[p]?.parentId) if (p === ancestorId) return true;
+    return false;
   }
 
-  // select from tree. node must extend NodeApi from react-arborist
-  const onSelect = (node) => {
-    setSelected(node);
-    toggleNode(node);
+  // top bar search lands on /documents?q=term: a flat list of every match under All files
+  const results = useMemo(() => {
+    if (!q || !roots) return null;
+    const hits = Object.values(index).filter(({ node }) => node.id !== "root" && node.id !== "trash" && node.name.toLowerCase().includes(q) && isInside(node.id, "root"));
+    return { id: "search", name: `Results for “${q}”`, isFolder: true, children: hits.map((h) => h.node) };
+  }, [q, roots, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Update URL with selected item ID
-    if (node && node.id) {
-      // Don't add root and trash to URL, keep as /documents
-      if (node.id === 'root' || node.id === 'trash') {
-        history.push('/documents');
-      } else {
-        history.push(`/documents/${node.id}`);
-      }
-    }
-  };
-
-  const onUpdate = () => {
-    setCounter(prev => prev+1);
-  };
-
+  const current = index[itemId]?.node;
   useEffect(() => {
-    // Only auto-select first item if there's no itemId in URL
-    if (
-      !initialSelectionSet &&
-      !itemId &&
-      selected === null &&
-      treeRef.current &&
-      treeRef.current.root &&
-      treeRef.current.root.children[0]
-    ) {
-      setSelected(treeRef.current.root.children[0]);
-      setInitialSelectionSet(true);
+    if (roots && !current) {
+      toast.warning("That item no longer exists.");
+      history.replace("/documents");
     }
-  }, [entries, selected, initialSelectionSet, itemId]);
+  }, [roots, current, history]);
 
-  useEffect(() => {
-    const resizeObserver = new ResizeObserver((event) => {
-      setTreeHeight(event[0].contentBoxSize[0].blockSize);
-    });
+  const trail = [];
+  for (let id = itemId; index[id]; id = index[id].parentId) trail.unshift(index[id].node);
 
-    if (treeContainerRef.current) {
-      resizeObserver.observe(treeContainerRef.current);
+  const open = useCallback((id) => history.push(id === "root" ? "/documents" : `/documents/${id}`), [history]);
+
+
+  const move = async (ids, parentId) => {
+    const nodes = ids
+      .map((id) => index[id])
+      .filter((e) => e && e.parentId !== parentId && !isInside(parentId, e.node.id))
+      .map((e) => e.node);
+    if (!nodes.length) return;
+    const where = index[parentId]?.node.name;
+    try {
+      for (const n of nodes) await updateDoc(n, n.name, parentId);
+      toast.success(nodes.length === 1 ? `Moved “${nodes[0].name}” to ${where}` : `Moved ${nodes.length} items to ${where}`);
+    } catch (e) {
+      toast.error(`Could not move. ${e.message}`);
     }
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, []);
-
-	useEffect(() => {
-		const loadDocs = async () => {
-			const { Trash, Entries } = await apiservice.listDocument()
-
-			const root = {
-				id: "root",
-				name: "My Files",
-				isFolder: true,
-				icon: "device",
-				children: Entries,
-			}
-			const trash = {
-				id: "trash",
-				name: "Trash",
-				isFolder: true,
-				icon: "trash",
-				children: Trash,
-			}
-			setEntries([root, trash]);
-		}
-
-		loadDocs().catch(e => toast.error(e));
-	},[counter])
-
-  // Helper function to recursively search for an item by ID in the tree
-  // Returns both the item and its parent chain
-  const findItemInEntries = (entries, targetId, parent = null) => {
-    for (const entry of entries) {
-      if (entry.id === targetId) {
-        return { item: entry, parent };
-      }
-      if (entry.children && entry.children.length > 0) {
-        const found = findItemInEntries(entry.children, targetId, entry);
-        if (found) return found;
-      }
-    }
-    return null;
+    refresh();
   };
-
-  // Helper to build parent chain for breadcrumb
-  const buildParentChain = (parentItem) => {
-    if (!parentItem) return null;
-
-    const parentNode = {
-      id: parentItem.id,
-      data: parentItem,
-      isLeaf: !parentItem.isFolder,
-      isRoot: parentItem.id === 'root' || parentItem.id === 'trash',
-      // Add a dummy toggle function for compatibility
-      toggle: () => {},
-    };
-
-    // If this parent is not root/trash, try to find its parent
-    if (parentItem.id !== 'root' && parentItem.id !== 'trash') {
-      const grandparentResult = findItemInEntries(entries, parentItem.id);
-      if (grandparentResult && grandparentResult.parent) {
-        parentNode.parent = buildParentChain(grandparentResult.parent);
-      }
-    } else {
-      // This is root or trash - add the internal react-arborist root above it
-      parentNode.parent = {
-        id: '__REACT_ARBORIST_INTERNAL_ROOT__',
-        data: { id: '__REACT_ARBORIST_INTERNAL_ROOT__', name: '' },
-        isLeaf: false,
-        parent: null,
-      };
-    }
-
-    return parentNode;
-  };
-
-  // Handle URL navigation: restore selection from URL parameter
-  useEffect(() => {
-    // Only proceed if we have entries and an itemId
-    if (!entries.length || !itemId || initialSelectionSet) {
-      return;
-    }
-
-    // Find the item in our data
-    const result = findItemInEntries(entries, itemId);
-
-    if (!result) {
-      // Item doesn't exist in our data
-      toast.warning(`Item not found, returning to root`);
-      history.push('/documents');
-      return;
-    }
-
-    const { item: foundItem, parent: parentItem } = result;
-
-    // Create a pseudo-node object that matches what onSelect expects
-    // React-arborist wraps the data, so the node has both top-level properties
-    // and a 'data' property containing the actual item
-    const pseudoNode = {
-      id: foundItem.id,
-      data: foundItem,
-      isLeaf: !foundItem.isFolder,
-      children: (foundItem.children || []).map(child => ({
-        id: child.id,
-        data: child,
-        isLeaf: !child.isFolder,
-      })),
-      parent: parentItem ? buildParentChain(parentItem) : null,
-      isRoot: foundItem.id === 'root' || foundItem.id === 'trash',
-    };
-
-    // Set the selection directly
-    setSelected(pseudoNode);
-    setInitialSelectionSet(true);
-
-    // Try to open parent folders in the tree if possible
-    if (treeRef.current && typeof treeRef.current.openParents === 'function') {
-      // Give tree a moment to render, then open parents
-      setTimeout(() => {
-        if (treeRef.current && typeof treeRef.current.openParents === 'function') {
-          treeRef.current.openParents(itemId);
-        }
-      }, 100);
-    }
-  }, [entries, itemId, initialSelectionSet]);
 
   return (
-    <Container fluid style={{height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", padding: "25px 0 20px 0"}}>
-        <Row style={{flex: "1 1 auto", minHeight: 0}}>
-          <Col md={4} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <Navbar style={{flexShrink: 0}}>
-              <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
-              <Button variant="outline" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
-            </Navbar>
-
-            {showSearch && <div style={{flexShrink: 0}}>
-              <InputGroup className="mb-3">
-                <InputGroup.Text>
-                  <BsSearch />
-                </InputGroup.Text>
-
-                <Form.Control autoFocus size="sm" type="text" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
-              </InputGroup>
-            </div>}
-
-            <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} />
-            </div>
-          </Col>
-          <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} />}
-            </div>
-          </Col>
-        </Row>
-    </Container>
+    <div className={s.page}>
+      <aside className={s.treePanel} aria-label="Folders">
+        <Tree roots={roots} currentId={itemId} trailIds={trail.map((n) => n.id)} onOpen={open} onMove={move} />
+      </aside>
+      {results ? (
+        <Folder key="search" folder={results} trail={[results]} index={index} isInside={isInside} onOpen={open} onMove={move} refresh={refresh} />
+      ) : current && !current.isFolder ? (
+        <File file={current} parent={trail[trail.length - 2]} onOpen={open} />
+      ) : (
+        <Folder
+          key={current?.id}
+          folder={current}
+          trail={trail}
+          loading={!roots}
+          index={index}
+          isInside={isInside}
+          onOpen={open}
+          onMove={move}
+          refresh={refresh}
+        />
+      )}
+    </div>
   );
 }
