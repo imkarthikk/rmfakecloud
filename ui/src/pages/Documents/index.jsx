@@ -95,7 +95,7 @@ export default function Documents() {
   return (
     <div className={s.page}>
       <aside className={s.treePanel} aria-label="Folders">
-        <Tree roots={roots} currentId={itemId} trailIds={trail.map((n) => n.id)} onOpen={open} onMove={move} />
+        <Tree roots={roots} currentId={results ? null : current && !current.isFolder ? index[itemId].parentId : itemId} trailIds={trail.map((n) => n.id)} onOpen={open} onMove={move} />
       </aside>
       {results ? (
         <Folder key="search" folder={results} trail={[results]} index={index} isInside={isInside} onOpen={open} onMove={move} refresh={refresh} />

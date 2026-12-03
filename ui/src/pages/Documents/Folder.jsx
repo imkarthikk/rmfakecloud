@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { Button, Dropdown, Form, Modal } from "react-bootstrap";
@@ -22,6 +22,7 @@ const VIEWS = [
   { id: "large", label: "Large grid", Icon: LuLayoutGrid },
 ];
 const VIEW_KEY = "documents.view";
+const NONE = [];
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export default function Folder({ folder, trail, loading, index, isInside, onOpen, onMove, refresh }) {
@@ -45,7 +46,7 @@ export default function Folder({ folder, trail, loading, index, isInside, onOpen
   const [slot, setSlot] = useState(null);
   useEffect(() => setSlot(document.getElementById("topbar-actions")), []);
 
-  const items = folder?.children || [];
+  const items = folder?.children || NONE;
   const inTrash = trail[0]?.id === "trash";
   const isSearch = folder?.id === "search";
   // drop ids that vanished after a refresh
@@ -116,7 +117,7 @@ export default function Folder({ folder, trail, loading, index, isInside, onOpen
       <Dropdown.Toggle variant="primary" bsPrefix={`btn ${s.newBtn}`}>
         <LuPlus size={18} /> New
       </Dropdown.Toggle>
-      <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+      <Dropdown.Menu>
         <Dropdown.Item onClick={openPicker}><LuUpload size={18} /> Upload files</Dropdown.Item>
         <Dropdown.Item onClick={() => setDialog({ kind: "newFolder", items: [] })}><LuFolderPlus size={18} /> New folder</Dropdown.Item>
       </Dropdown.Menu>
@@ -149,7 +150,7 @@ export default function Folder({ folder, trail, loading, index, isInside, onOpen
                 <Dropdown.Toggle as="button" type="button" bsPrefix={s.viewBtn} aria-label={`View: ${current.label}`}>
                   <current.Icon size={18} /> <LuChevronDown size={14} />
                 </Dropdown.Toggle>
-                <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+                <Dropdown.Menu>
                   {VIEWS.map((v) => (
                     <Dropdown.Item key={v.id} active={false} onClick={() => pickView(v.id)} aria-checked={v.id === view} role="menuitemradio">
                       <v.Icon size={18} /> <span className={s.grow}>{v.label}</span>
@@ -211,6 +212,7 @@ function Dialog({ kind, items, folder, index, isInside, onMove, onClose, onDone 
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(kind === "rename" ? items[0].name : "");
   const [target, setTarget] = useState(null);
+  const input = useRef(null);
   const one = items.length === 1 ? `“${items[0].name}”` : plural(items.length, "item");
 
   const run = async (fn, ok) => {
@@ -245,7 +247,7 @@ function Dialog({ kind, items, folder, index, isInside, onMove, onClose, onDone 
   const folders = [];
   if (kind === "move") {
     const walk = (n, depth) => {
-      folders.push({ node: n, depth, disabled: items.some((i) => isInside(n.id, i.id)) });
+      folders.push({ node: n, depth, disabled: items.some((i) => isInside(n.id, i.id)) || items.every((i) => index[i.id]?.parentId === n.id) });
       (n.children || []).filter((c) => c.isFolder).forEach((c) => walk(c, depth + 1));
     };
     walk(index.root.node, 0);
@@ -260,7 +262,7 @@ function Dialog({ kind, items, folder, index, isInside, onMove, onClose, onDone 
   const canSubmit = kind === "delete" || (kind === "move" ? !!target : !!name.trim() && !(kind === "rename" && name.trim() === items[0].name));
 
   return (
-    <Modal show onHide={onClose} centered>
+    <Modal show onHide={onClose} centered onEntered={() => input.current?.focus()}>
       <Form onSubmit={submit}>
         <Modal.Header closeButton>
           <Modal.Title>{copy.title}</Modal.Title>
@@ -268,7 +270,7 @@ function Dialog({ kind, items, folder, index, isInside, onMove, onClose, onDone 
         <Modal.Body>
           {(kind === "newFolder" || kind === "rename") && (
             <Form.Control
-              autoFocus
+              ref={input}
               aria-label="Name"
               placeholder="Folder name"
               value={name}

@@ -79,7 +79,7 @@ export default function FileView({ file, parent, onOpen }) {
           <Dropdown.Toggle as="button" type="button" bsPrefix={s.barBtn}>
             <LuDownload size={16} /> Download <LuChevronDown size={14} />
           </Dropdown.Toggle>
-          <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+          <Dropdown.Menu>
             <Dropdown.Item onClick={() => downloadDoc(file, "pdf")}>Download PDF</Dropdown.Item>
             <Dropdown.Item onClick={() => downloadDoc(file, "rmdoc")}>Download .rmdoc</Dropdown.Item>
           </Dropdown.Menu>

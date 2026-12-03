@@ -46,7 +46,7 @@ export function RowMenu({ item, onAction, className }) {
       <Dropdown.Toggle as="button" type="button" bsPrefix={s.iconBtn} aria-label={`More actions for ${item.name}`}>
         <LuMoreHorizontal size={18} />
       </Dropdown.Toggle>
-      <Dropdown.Menu popperConfig={{ strategy: "fixed" }}>
+      <Dropdown.Menu>
         <Dropdown.Item onClick={() => onAction("open", [item])}>Open</Dropdown.Item>
         {!item.isFolder && <Dropdown.Item onClick={() => onAction("pdf", [item])}>Download PDF</Dropdown.Item>}
         {!item.isFolder && <Dropdown.Item onClick={() => onAction("rmdoc", [item])}>Download .rmdoc</Dropdown.Item>}
