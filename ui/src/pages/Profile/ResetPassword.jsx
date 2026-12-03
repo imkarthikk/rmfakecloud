@@ -80,7 +80,8 @@ export default function OwnUserProfile() {
           autoComplete={autoComplete}
           isInvalid={!!formErrors[name]}
           aria-describedby={formErrors[name] ? `pw-${name}-err` : undefined}
-          disabled={saving || done}
+          readOnly={saving}
+          disabled={done}
         />
         {formErrors[name] ? (
           <div id={`pw-${name}-err`} className={s.fieldError}>{formErrors[name]}</div>

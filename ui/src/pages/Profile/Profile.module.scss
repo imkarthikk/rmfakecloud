@@ -26,7 +26,8 @@
 .value { min-width: 0; }
 .text { font-size: 15px; overflow-wrap: anywhere; }
 // Inputs sit on the label's baseline line: nudge label to the input's text line.
-form .row { align-items: start; .label { padding-top: 10px; } }
+form .row { align-items: start; border-bottom: 0; padding: 8px 0; .label { padding-top: 10px; } }
+form .submitRow { padding-top: 16px; }
 .submitRow { border-bottom: 0; @media (max-width: 600px) { .label { display: none; } } }
 
 .pw {
