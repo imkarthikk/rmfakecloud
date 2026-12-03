@@ -525,8 +525,8 @@ export default function ScreenShare() {
           {status === STATUS.ERROR ? <LuMonitor size={32} /> : <Spinner animation="border" size="sm" />}
           <p>
             {status === STATUS.ERROR ? errorMsg
-              : status === STATUS.CONNECTING ? "Connecting to reMarkable..."
-              : "Waiting for reMarkable to start screen sharing..."}
+              : status === STATUS.CONNECTING ? "Connecting to reMarkable…"
+              : "Waiting for reMarkable to start screen sharing…"}
           </p>
           {status === STATUS.ERROR && disconnectedRef.current && (
             <Button variant="primary" onClick={reconnect}>Reconnect</Button>

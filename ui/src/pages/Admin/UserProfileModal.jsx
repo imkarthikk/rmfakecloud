@@ -24,7 +24,7 @@ export default function UserProfileModal(params) {
     // if (!resetPasswordForm.newPassword)
     //   _errors.error = "newPassword is required";
     //
-    if (!resetPasswordForm.email) _errors.error = "email is required";
+    if (!resetPasswordForm.email) _errors.error = "Email is required.";
 
     setFormErrors(_errors);
 
@@ -70,7 +70,7 @@ export default function UserProfileModal(params) {
           value={resetPasswordForm.email}
           onChange={handleChange}
         />
-        <Form.Group controlId="formPasswordRepeat">
+        <Form.Group controlId="formPasswordRepeat" className={s.group}>
           <Form.Label>New password</Form.Label>
           <Form.Control
             type="password"
@@ -81,7 +81,7 @@ export default function UserProfileModal(params) {
           />
         </Form.Group>
       </Modal.Body>
-      <Modal.Footer>
+      <Modal.Footer className={s.footer}>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="primary" type="submit">Save</Button>
       </Modal.Footer>

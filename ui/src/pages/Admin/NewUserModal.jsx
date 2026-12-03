@@ -22,11 +22,11 @@ export default function UserProfileModal(params) {
   function formIsValid() {
     const _errors = {};
 
-    if (!userForm.newPassword) _errors.error = "password is required";
+    if (!userForm.newPassword) _errors.error = "Password is required.";
 
-    if (!userForm.email) _errors.error = "email is required";
+    if (!userForm.email) _errors.error = "Email is required.";
 
-    if (!userForm.userid) _errors.error = "userid is required";
+    if (!userForm.userid) _errors.error = "User ID is required.";
 
     setFormErrors(_errors);
 
@@ -72,7 +72,7 @@ export default function UserProfileModal(params) {
           onChange={handleChange}
         />
 
-        <Form.Group controlId="formPasswordRepeat">
+        <Form.Group controlId="formPasswordRepeat" className={s.group}>
           <Form.Label>Password</Form.Label>
           <Form.Control
             autoComplete="blah"
@@ -84,7 +84,7 @@ export default function UserProfileModal(params) {
           />
         </Form.Group>
       </Modal.Body>
-      <Modal.Footer>
+      <Modal.Footer className={s.footer}>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="primary" type="submit">Save</Button>
       </Modal.Footer>

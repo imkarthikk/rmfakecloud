@@ -21,9 +21,9 @@ export default function IntegrationProfileModal(params) {
   function formIsValid() {
     const _errors = {};
 
-    if (!integrationForm.name) _errors.error = "name is required";
+    if (!integrationForm.name) _errors.error = "Name is required.";
 
-    if (!integrationForm.provider) _errors.error = "provider is required";
+    if (!integrationForm.provider) _errors.error = "Provider is required.";
 
     setFormErrors(_errors);
 
@@ -173,7 +173,7 @@ export default function IntegrationProfileModal(params) {
             </>
           )}
       </Modal.Body>
-      <Modal.Footer>
+      <Modal.Footer className={s.footer}>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="primary" type="submit">Save</Button>
       </Modal.Footer>

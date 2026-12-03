@@ -30,7 +30,7 @@ export default function IntegrationModal(params) {
   function formIsValid() {
     const _errors = {};
 
-    if (!integrationForm.name) _errors.error = "name is required";
+    if (!integrationForm.name) _errors.error = "Name is required.";
 
     setFormErrors(_errors);
 
@@ -198,7 +198,7 @@ export default function IntegrationModal(params) {
           </>
         )}
       </Modal.Body>
-      <Modal.Footer>
+      <Modal.Footer className={s.footer}>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="primary" type="submit">Save</Button>
       </Modal.Footer>
