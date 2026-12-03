@@ -43,7 +43,7 @@ $t: var(--dur) var(--ease);
   &:is(button):hover { background: var(--wash-2); color: var(--ink); }
 }
 .treeLabel {
-  flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: none; text-align: left;
+  flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: none; color: inherit; text-align: left;
   font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
 .treeSkeleton {

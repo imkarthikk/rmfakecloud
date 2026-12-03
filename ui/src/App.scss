@@ -241,7 +241,8 @@ div[role="button"] > p { margin: 1em; }
 .modal-title { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
 .modal-footer { padding: 8px 24px 24px; }
 .modal-footer > * { margin: 0; }
-.modal-backdrop { --bs-backdrop-bg: #050505; --bs-backdrop-opacity: .32; }
+.modal-backdrop { --bs-backdrop-bg: #000; --bs-backdrop-opacity: .4; }
+@media (prefers-color-scheme: dark) { .modal-backdrop { --bs-backdrop-opacity: .64; } }
 
 // ---------- Dropdowns ----------
 .dropdown-menu {
