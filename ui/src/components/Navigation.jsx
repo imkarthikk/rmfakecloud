@@ -65,7 +65,7 @@ function AvatarMenu({ user, onLogout }) {
   const email = user.Email || user.UserID || "";
   return (
     <Dropdown align="end">
-      <Dropdown.Toggle bsPrefix={s.avatar} aria-label="Account menu">
+      <Dropdown.Toggle as="button" bsPrefix={s.avatar} aria-label="Account menu">
         {(email[0] || "?").toUpperCase()}
       </Dropdown.Toggle>
       <Dropdown.Menu className={s.menu}>

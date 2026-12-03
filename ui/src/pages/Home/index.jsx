@@ -1,76 +1,124 @@
-import Container from "react-bootstrap/Container";
+import { useEffect, useRef, useState } from "react";
+import { Link, useHistory } from "react-router-dom";
+import moment from "moment";
+import { toast } from "react-toastify";
+import { LuUpload, LuTablet } from "react-icons/lu";
+import apiservice from "../../services/api.service";
+import { useAuthState } from "../../common/useAuthContext";
+import FileTypeIcon from "../../components/FileTypeIcon";
+import EmptyState from "../../components/EmptyState";
+import s from "./Home.module.scss";
 
-const Home = () => {
+const TYPES = ["pdf", "epub", "notebook"];
+
+// Files only, newest first, with the name of the folder they live in.
+function recent(entries, n = 6) {
+  const out = [];
+  const walk = (list, folder) =>
+    (list || []).forEach((e) => (e.isFolder ? walk(e.children, e.name) : out.push({ ...e, folder })));
+  walk(entries, null);
+  return out.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified)).slice(0, n);
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+export default function Home() {
+  const { state: { user } } = useAuthState();
+  const history = useHistory();
+  const fileInput = useRef(null);
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const load = () => {
+    setError(false);
+    apiservice
+      .listDocument()
+      .then((r) => setItems(recent(r.Entries)))
+      .catch(() => setError(true));
+  };
+  useEffect(load, []);
+
+  const upload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      await apiservice.upload("root", files);
+      toast.success(files.length === 1 ? `Uploaded ${files[0].name}` : `Uploaded ${files.length} files`);
+      load();
+    } catch (err) {
+      toast.error(`Upload failed: ${err.message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handle = (user.Email || user.UserID || "").split("@")[0];
+  const name = handle.charAt(0).toUpperCase() + handle.slice(1);
+
   return (
-    <Container fluid>
-      <main>
-        <h1>Welcome to your own reMarkable Cloud!</h1>
-        <h2>About</h2>
-        <p>
-          This software is an unofficial replacement for the proprietary
-          reMarkable Cloud.  In case you want to sync/backup your files
-          and have full control of the hosting environment, this is the
-          software for you.
-        </p>
-        <p>
-          It's is still a work in progress being, actively maintained over
-          on <a href="https://github.com/ddvk/rmfakecloud">GitHub</a>.
-        </p>
-        <h2>Tips</h2>
-        <ul>
-          <li>
-            <p>
-              You can use <a href="https://github.com/ddvk/rmapi">rmapi</a> for managing files,
-              just specify the URL of your instance with the RMAPI_HOST variable like
-              so: <code>RMAPI_HOST=https://rmfakecloud.example.com rmapi</code>
-            </p>
-            <ul>
-              <li>
-                <p>
-                  Do note that the original project is now unmaintained. You should consider
-                  using <a href="https://github.com/ddvk/rmapi">this fork</a> instead.
-                </p>
-              </li>
-            </ul>
-          </li>
-          <li>
-            <p>
-              Check out the online <a href="https://ddvk.github.io/rmfakecloud/">documentation</a> to
-              learn more about the configuration options. Also read the README
-            </p>
-          </li>
-          <li>
-            <p>
-              You should also read the <a href="https://github.com/ddvk/rmfakecloud/blob/master/README.md">README</a>,
-              to see the current status of the project and notes from the developers.
-            </p>
-          </li>
-          <li>
-            <p>
-              We support the Read on reMarkable Extension. Read more about it in the online documentation.
-            </p>
-          </li>
-          <li>
-            <p>
-              Documents will be uploaded to the selected (highlighted) directory.
-            </p>
-            <ul>
-              <li>
-                <p>
-                  Select directories by clicking on them.
-                </p>
-              </li>
-              <li>
-                <p>
-                  Clicking on selected directories again will open or close them respectively.
-                </p>
-              </li>
-            </ul>
-          </li>
-        </ul>
-      </main>
-    </Container>
-  );
-};
+    <div className={s.page}>
+      <h1 className={s.title}>{greeting()}{name && `, ${name}`}</h1>
 
-export default Home;
+      <div className={s.quick}>
+        <button type="button" className="btn btn-primary" disabled={uploading} onClick={() => fileInput.current.click()}>
+          {uploading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <LuUpload size={18} strokeWidth={1.5} />}
+          {uploading ? "Uploading…" : "Upload"}
+        </button>
+        <Link to="/connect" className="btn btn-secondary">
+          <LuTablet size={18} strokeWidth={1.5} />Pair tablet
+        </Link>
+        <input ref={fileInput} type="file" hidden multiple accept=".pdf,.epub,.rmdoc,.zip" onChange={upload} />
+      </div>
+
+      <section className={s.section} aria-labelledby="recent-h">
+        <div className={s.head}>
+          <h2 id="recent-h">Recent</h2>
+          {items && items.length > 0 && <Link to="/documents" className={s.all}>View all files</Link>}
+        </div>
+
+        {error ? (
+          <div className={s.error}>
+            <span>Could not load your files.</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={load}>Try again</button>
+          </div>
+        ) : items === null ? (
+          <ul className={s.list} aria-busy="true" aria-label="Loading recent files">
+            {Array.from({ length: 6 }, (_, i) => (
+              <li key={i} className={s.skeleton}><span /><span /><span /></li>
+            ))}
+          </ul>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={<FileTypeIcon type="pdf" size={56} />}
+            title="No files yet"
+            body="Upload a PDF or EPUB, or pair your reMarkable to sync notebooks here."
+            action={<button type="button" className="btn btn-primary" onClick={() => fileInput.current.click()}><LuUpload size={18} strokeWidth={1.5} />Upload</button>}
+          />
+        ) : (
+          <ul className={s.list}>
+            {items.map((d) => (
+              <li key={d.id}>
+                <button type="button" className={s.row} onClick={() => history.push(`/documents/${d.id}`)}>
+                  <FileTypeIcon type={TYPES.includes(d.type) ? d.type : "unknown"} size={32} />
+                  <span className={s.name}>
+                    <span>{d.name}</span>
+                    <span className={s.where}>{d.folder || "My files"}</span>
+                  </span>
+                  <time className={s.time} dateTime={d.lastModified} title={moment(d.lastModified).format("LLL")}>
+                    {moment(d.lastModified).fromNow()}
+                  </time>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
